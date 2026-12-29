@@ -21,15 +21,30 @@
       this.controls = this._createInitialControls();
 
       // Narrow bridge calibration targets & progress (3 workbench micrometer rigs)
-      this.calibration = this._createInitialCalibration();
+      this.level = 1;
+      this.calibration = this._createInitialCalibration(1);
     }
 
-    _createInitialCalibration() {
+    _createInitialCalibration(level = this.level) {
+      if (level >= 2) {
+        return {
+          'main-bench':      { label: 'Main Bridge',        tier: 1, min: 46, max: 54, hold: 0, required: 1.5, drift: 0.6, calibrated: false },
+          'carving-bench':   { label: 'Carving Bridge',     tier: 2, min: 64, max: 70, hold: 0, required: 1.8, drift: 1.0, calibrated: false },
+          'precision-bench': { label: 'Calibration Bridge', tier: 3, min: 49, max: 53, hold: 0, required: 2.0, drift: 1.3, calibrated: false }
+        };
+      }
       return {
         'main-bench':      { label: 'Main Bridge',        tier: 1, min: 42, max: 58, hold: 0, required: 1.0, drift: 0,   calibrated: false },
         'carving-bench':   { label: 'Carving Bridge',     tier: 2, min: 62, max: 72, hold: 0, required: 1.4, drift: 0.4, calibrated: false },
         'precision-bench': { label: 'Calibration Bridge', tier: 3, min: 48, max: 54, hold: 0, required: 1.8, drift: 0.8, calibrated: false }
       };
+    }
+
+    setLevel(level) {
+      this.level = level >= 2 ? 2 : 1;
+      this.calibration = this._createInitialCalibration(this.level);
+      this._setStatus(this.level === 2 ? 'LEVEL 2: Tighter tolerances & drift active' : 'LEVEL 1: Training Workshop');
+      return this.level;
     }
 
     getBridgePressure(stationId) {

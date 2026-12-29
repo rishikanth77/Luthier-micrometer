@@ -394,6 +394,14 @@
             audio.playDialTick();
           }
           break;
+        case 'KeyN':
+          audio.unlock();
+          interaction.setLevel(interaction.level === 1 ? 2 : 1);
+          marbles.reset();
+          game.state.integrity = 100;
+          game.state.damaged = false;
+          syncUI();
+          break;
         case 'KeyP':
         case 'Space':
           event.preventDefault();

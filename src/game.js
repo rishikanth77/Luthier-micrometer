@@ -237,10 +237,11 @@
       const targetCentral = Math.max(0, Math.min(100, (mainP * 0.5) + (carveP * 0.3) + (calP * 0.2)));
       s.centralPressure += (targetCentral - s.centralPressure) * (1 - Math.exp(-dt * 9));
 
-      // Critical redline mechanical damage & viewport shake
-      if (s.centralPressure >= 80 && !s.damaged) {
-        const overload = (s.centralPressure - 80) / 20;
-        const drainRate = 8 + overload * 14;
+      // Critical redline mechanical damage & viewport shake (stricter threshold in Level 2)
+      const redlineThreshold = this.interaction.level >= 2 ? 72 : 80;
+      if (s.centralPressure >= redlineThreshold && !s.damaged) {
+        const overload = (s.centralPressure - redlineThreshold) / (100 - redlineThreshold);
+        const drainRate = (this.interaction.level >= 2 ? 12 : 8) + overload * 16;
         s.integrity = Math.max(0, s.integrity - drainRate * dt);
         s.shakeTime = Math.min(1, s.shakeTime + dt * 4);
         if (s.integrity <= 0) {
