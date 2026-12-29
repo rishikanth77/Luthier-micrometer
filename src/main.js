@@ -37,6 +37,55 @@
     const inspectorSummary = document.getElementById('inspector-summary');
     const inspectorControls = document.getElementById('inspector-controls');
     const inspectorStatus = document.getElementById('inspector-status');
+    const rigPreviewCanvas = document.getElementById('rig-preview-canvas');
+    const rigPreviewCtx = rigPreviewCanvas ? rigPreviewCanvas.getContext('2d') : null;
+
+    const RIG_PREVIEW_STATIONS = new Set(['main-bench', 'carving-bench', 'precision-bench']);
+
+    function renderRigPreview() {
+      if (!rigPreviewCanvas || !rigPreviewCtx || !App.MicrometerRigRenderer) return;
+      const station = interaction.getFocusedStation();
+      const shouldShow = interaction.inspecting && RIG_PREVIEW_STATIONS.has(station.id);
+
+      if (!shouldShow) {
+        rigPreviewCanvas.classList.add('hidden');
+        return;
+      }
+
+      rigPreviewCanvas.classList.remove('hidden');
+
+      let openingMm = 2.5;
+      let pressurePct = 50;
+      let locked = true;
+      let label = 'SOUNDBOARD RIG';
+
+      if (station.id === 'main-bench') {
+        openingMm = interaction.getControlValue('main-bench', 'micrometer') ?? 2.85;
+        locked = Boolean(interaction.getControlValue('main-bench', 'clamp'));
+        pressurePct = locked ? 68 : 22;
+        label = 'RIG I — MAIN SOUNDBOARD';
+      } else if (station.id === 'carving-bench') {
+        pressurePct = interaction.getControlValue('carving-bench', 'vice') ?? 60;
+        openingMm = 1.2 + (1 - pressurePct / 100) * 2.8;
+        locked = pressurePct >= 40;
+        label = 'RIG II — CARVING BRIDGE';
+      } else if (station.id === 'precision-bench') {
+        const offset = interaction.getControlValue('precision-bench', 'dialZero') ?? 0.04;
+        openingMm = Math.max(0, Math.min(5, 2.5 + offset));
+        pressurePct = Math.min(100, Math.max(0, 50 + offset * 40));
+        locked = Boolean(interaction.getControlValue('precision-bench', 'varnish'));
+        label = 'RIG III — CALIBRATION';
+      }
+
+      App.MicrometerRigRenderer.drawRig(
+        rigPreviewCtx,
+        0,
+        0,
+        rigPreviewCanvas.width,
+        rigPreviewCanvas.height,
+        { openingMm, pressurePct, locked, label }
+      );
+    }
 
     function syncUI() {
       const station = interaction.getFocusedStation();
@@ -51,10 +100,12 @@
 
       if (!interaction.inspecting) {
         inspectorPanel.classList.add('hidden');
+        renderRigPreview();
         return;
       }
 
       inspectorPanel.classList.remove('hidden');
+      renderRigPreview();
       if (inspectorTitle) inspectorTitle.textContent = station.name;
       if (inspectorSubtitle) inspectorSubtitle.textContent = station.subtitle;
       if (inspectorSummary) inspectorSummary.textContent = rigData.summary;
@@ -89,6 +140,7 @@
             const updated = interaction.setRangeControl(station.id, item.id, e.target.value);
             if (updated) {
               val.textContent = `${updated.value}${updated.unit || ''}`;
+              renderRigPreview();
             }
           });
 
