@@ -26,9 +26,9 @@
 
     _createInitialCalibration() {
       return {
-        'main-bench':      { label: 'Main Bridge',        min: 42, max: 58, hold: 0, required: 1.2, calibrated: false },
-        'carving-bench':   { label: 'Carving Bridge',     min: 60, max: 74, hold: 0, required: 1.2, calibrated: false },
-        'precision-bench': { label: 'Calibration Bridge', min: 46, max: 56, hold: 0, required: 1.2, calibrated: false }
+        'main-bench':      { label: 'Main Bridge',        tier: 1, min: 42, max: 58, hold: 0, required: 1.0, drift: 0,   calibrated: false },
+        'carving-bench':   { label: 'Carving Bridge',     tier: 2, min: 62, max: 72, hold: 0, required: 1.4, drift: 0.4, calibrated: false },
+        'precision-bench': { label: 'Calibration Bridge', tier: 3, min: 48, max: 54, hold: 0, required: 1.8, drift: 0.8, calibrated: false }
       };
     }
 
@@ -274,18 +274,32 @@
         }
       }
 
-      // Advance narrow bridge calibration timers when tension sits in target range
+      // Advance narrow bridge calibration timers with progressive tension drift
       const ids = Object.keys(this.calibration);
       for (const id of ids) {
         const cal = this.calibration[id];
         if (cal.calibrated) continue;
+
+        if (cal.drift > 0) {
+          if (id === 'carving-bench') {
+            const cur = this.getControlValue('carving-bench', 'vice');
+            if (typeof cur === 'number' && cur > 0) {
+              this.setRangeControl('carving-bench', 'vice', cur - cal.drift * dt);
+            }
+          } else if (id === 'precision-bench') {
+            const cur = this.getControlValue('precision-bench', 'dialZero');
+            if (typeof cur === 'number' && cur > -1) {
+              this.setRangeControl('precision-bench', 'dialZero', cur - (cal.drift * 0.02) * dt);
+            }
+          }
+        }
 
         const p = this.getBridgePressure(id);
         if (p >= cal.min && p <= cal.max) {
           cal.hold = Math.min(cal.required, cal.hold + dt);
           if (cal.hold >= cal.required) {
             cal.calibrated = true;
-            this._setStatus(`${cal.label} calibrated!`);
+            this._setStatus(`Tier ${cal.tier} ${cal.label} calibrated!`);
           }
         } else {
           cal.hold = Math.max(0, cal.hold - dt * 1.5);
