@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTML5 Canvas Game</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main id="app" class="app-shell">
+    <div id="canvas-container" class="canvas-container">
+      <canvas id="game-canvas" aria-label="Game canvas"></canvas>
+    </div>
+    <footer class="controls-hint" aria-label="Controls">
+      <span><kbd>P</kbd> / <kbd>Space</kbd> Pause</span>
+      <span><kbd>D</kbd> Debug</span>
+      <span><kbd>R</kbd> Reset</span>
+    </footer>
+  </main>
+
+  <!-- Ordered classic scripts so index.html works over both file:// and HTTP -->
+  <script src="src/config.js"></script>
+  <script src="src/canvas.js"></script>
+  <script src="src/renderer.js"></script>
+  <script src="src/loop.js"></script>
+  <script src="src/game.js"></script>
+  <script src="src/main.js"></script>
+</body>
+</html>
