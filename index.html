@@ -10,13 +10,38 @@
   <main id="app" class="app-shell">
     <div id="canvas-container" class="canvas-container">
       <canvas id="game-canvas" aria-label="Dark acoustic workshop canvas"></canvas>
+
+      <!-- Single-screen HUD: rig switcher & equipment inspector overlay -->
+      <div class="rig-bar" aria-label="Workbench navigation">
+        <button id="btn-prev-rig" type="button" class="hud-btn" title="Previous rig (A / Left)">&#9664;</button>
+        <span id="hud-rig-name" class="rig-name">Main Luthier Bench</span>
+        <button id="btn-next-rig" type="button" class="hud-btn" title="Next rig (D / Right)">&#9654;</button>
+        <button id="btn-inspect-rig" type="button" class="hud-btn hud-btn-accent" title="Inspect rig (E / Enter)">Inspect</button>
+      </div>
+
+      <aside id="inspector-panel" class="inspector-panel hidden" aria-label="Equipment inspector">
+        <div class="inspector-header">
+          <div>
+            <h2 id="inspector-title" class="inspector-title">Main Luthier Bench</h2>
+            <p id="inspector-subtitle" class="inspector-subtitle">Soundboard mold &amp; luthier micrometer</p>
+          </div>
+          <button id="btn-close-inspector" type="button" class="hud-btn" title="Close (Esc)">&#10005;</button>
+        </div>
+        <p id="inspector-summary" class="inspector-summary"></p>
+        <div id="inspector-controls" class="inspector-controls"></div>
+        <p id="inspector-status" class="inspector-status" aria-live="polite"></p>
+      </aside>
     </div>
+
     <footer class="controls-hint" aria-label="Controls">
-      <span><kbd>Move</kbd> Inspect Lamp</span>
+      <span><kbd>A</kbd>/<kbd>D</kbd> Move Rig</span>
+      <span><kbd>1</kbd>-<kbd>7</kbd> Jump</span>
+      <span><kbd>E</kbd>/<kbd>Enter</kbd> Inspect</span>
+      <span><kbd>W</kbd>/<kbd>S</kbd> Adjust</span>
+      <span><kbd>F</kbd> Action</span>
       <span><kbd>L</kbd> Lantern</span>
       <span><kbd>H</kbd> Labels</span>
-      <span><kbd>P</kbd> / <kbd>Space</kbd> Pause</span>
-      <span><kbd>D</kbd> Debug</span>
+      <span><kbd>P</kbd> Pause</span>
       <span><kbd>R</kbd> Reset</span>
     </footer>
   </main>
@@ -25,6 +50,7 @@
   <script src="src/config.js"></script>
   <script src="src/canvas.js"></script>
   <script src="src/workshop.js"></script>
+  <script src="src/interaction.js"></script>
   <script src="src/renderer.js"></script>
   <script src="src/loop.js"></script>
   <script src="src/game.js"></script>

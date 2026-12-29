@@ -6,18 +6,20 @@
   /**
    * Drives simulation for the single-screen acoustic workshop:
    * swinging pendant lamp, filament flicker, lathe pilot pulse,
-   * drifting dust motes, and smooth pointer inspection lantern.
+   * drifting dust motes, smooth pointer lantern, and rig interaction.
    */
   class Game {
-    constructor(canvasManager, renderer, workshopScene, config) {
+    constructor(canvasManager, renderer, workshopScene, interaction, config) {
       this.canvasManager = canvasManager;
       this.renderer = renderer;
       this.workshopScene = workshopScene;
+      this.interaction = interaction;
       this.config = config;
 
       this.showDebug = config.showDebugOverlay;
       this.showStationLabels = config.showStationLabels;
       this.lanternEnabled = config.enablePointerLantern;
+      this.onUIStateChange = null;
 
       this.pointer = {
         x: config.logicalWidth / 2,
@@ -32,6 +34,7 @@
 
       this._onPointerMove = this._handlePointerMove.bind(this);
       this._onPointerLeave = this._handlePointerLeave.bind(this);
+      this._onPointerDown = this._handlePointerDown.bind(this);
     }
 
     _createDustMotes(count) {
@@ -79,17 +82,22 @@
       const canvas = this.canvasManager.canvas;
       canvas.addEventListener('pointermove', this._onPointerMove);
       canvas.addEventListener('pointerleave', this._onPointerLeave);
+      canvas.addEventListener('pointerdown', this._onPointerDown);
     }
 
     destroy() {
       const canvas = this.canvasManager.canvas;
       canvas.removeEventListener('pointermove', this._onPointerMove);
       canvas.removeEventListener('pointerleave', this._onPointerLeave);
+      canvas.removeEventListener('pointerdown', this._onPointerDown);
     }
 
     reset() {
       this.state = this._createInitialState();
       this.hoveredStation = null;
+      this.interaction.reset();
+      this.focusLanternOnStation();
+      this._notifyUI();
     }
 
     toggleDebug() {
@@ -107,6 +115,59 @@
       return this.showStationLabels;
     }
 
+    focusLanternOnStation() {
+      const anchor = this.interaction.getFocusAnchor();
+      this.pointer.targetX = anchor.x;
+      this.pointer.targetY = anchor.y;
+      this.pointer.active = true;
+    }
+
+    moveRig(delta) {
+      this.interaction.moveBy(delta);
+      this.focusLanternOnStation();
+      this._notifyUI();
+    }
+
+    jumpToRig(index) {
+      if (this.interaction.focusIndex(index)) {
+        this.focusLanternOnStation();
+        this._notifyUI();
+      }
+    }
+
+    toggleInspect() {
+      this.interaction.toggleInspecting();
+      this.focusLanternOnStation();
+      this._notifyUI();
+    }
+
+    closeInspect() {
+      if (this.interaction.inspecting) {
+        this.interaction.setInspecting(false);
+        this._notifyUI();
+      }
+    }
+
+    adjustPrimaryControl(dir) {
+      const changed = this.interaction.adjustPrimaryRange(dir);
+      if (changed) {
+        this._notifyUI();
+      }
+    }
+
+    triggerPrimaryAction() {
+      const changed = this.interaction.triggerPrimaryAction();
+      if (changed) {
+        this._notifyUI();
+      }
+    }
+
+    _notifyUI() {
+      if (typeof this.onUIStateChange === 'function') {
+        this.onUIStateChange();
+      }
+    }
+
     update(dt) {
       const s = this.state;
       const l = this.config.lighting;
@@ -114,6 +175,7 @@
       const h = this.config.logicalHeight;
 
       s.elapsed += dt;
+      this.interaction.update(dt);
 
       // Gentle overhead lamp pendulum sway
       const swayAngle = Math.sin(s.elapsed * 0.85) * 0.085 + Math.sin(s.elapsed * 0.37) * 0.025;
@@ -135,12 +197,12 @@
         const stutter = Math.sin(s.elapsed * 78) * Math.sin(s.elapsed * 33);
         s.lamp.intensity = stutter > 0.2 ? 0.38 : 0.86;
       } else {
-        // Tiny warm voltage breathing
         s.lamp.intensity = 0.96 + Math.sin(s.elapsed * 2.4) * 0.03;
       }
 
-      // Soft pulsing crimson pilot lamp on right-side lathe
-      s.pilotPulse = 0.5 + 0.5 * Math.sin(s.elapsed * 1.9);
+      // Lathe pilot glow reacts to its power switch control
+      const latheOn = this.interaction.getControlValue('lathe', 'power');
+      s.pilotPulse = latheOn ? 0.5 + 0.5 * Math.sin(s.elapsed * 1.9) : 0;
 
       // Ease pointer lantern slightly for organic handheld weight
       const ease = 1 - Math.exp(-dt * 11);
@@ -165,17 +227,28 @@
     render(_alpha, stats, paused) {
       const r = this.renderer;
       const s = this.state;
+      const shutterVal = this.interaction.getControlValue('window', 'shutter');
+      const shutterFactor = typeof shutterVal === 'number' ? shutterVal / 100 : 0.7;
 
       r.beginFrame();
       r.drawWorkshopBase();
-      r.drawMoonlightShaft(s.elapsed);
+      r.drawMoonlightShaft(s.elapsed, shutterFactor);
       r.drawPendantCone(s.lamp);
       r.drawLathePilotGlow(s.pilotPulse);
       r.drawDustMotes(s.motes, s.lamp, this.pointer, this.lanternEnabled);
       r.drawDarknessLightmap(s.lamp, this.pointer, this.lanternEnabled, s.pilotPulse);
       r.drawPendantFixture(s.lamp);
       r.drawAtmospherePost(s.elapsed);
-      r.drawStationOverlay(this.hoveredStation, this.showStationLabels);
+
+      r.drawFocusedStationRing(
+        this.interaction.getFocusedStation(),
+        s.elapsed,
+        this.interaction.inspecting
+      );
+
+      if (!this.interaction.inspecting) {
+        r.drawStationOverlay(this.hoveredStation, this.showStationLabels);
+      }
 
       if (this.showDebug) {
         r.drawDebugOverlay(stats, this.canvasManager.getMetrics());
@@ -203,6 +276,23 @@
     _handlePointerLeave() {
       this.pointer.active = false;
       this.hoveredStation = null;
+    }
+
+    _handlePointerDown(event) {
+      if (event.button !== 0) return;
+      const pos = this.canvasManager.clientToLogical(event.clientX, event.clientY);
+      const clicked = this.workshopScene.getStationAt(pos.x, pos.y);
+      if (!clicked) return;
+
+      const current = this.interaction.getFocusedStation();
+      if (current && current.id === clicked.id) {
+        this.interaction.toggleInspecting();
+      } else {
+        this.interaction.focusStationById(clicked.id);
+        this.interaction.setInspecting(false);
+      }
+      this.focusLanternOnStation();
+      this._notifyUI();
     }
   }
 

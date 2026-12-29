@@ -2,7 +2,11 @@
   --bg-page: #060608;
   --bg-canvas: #0a0908;
   --border-frame: #2b221a;
-  --text-muted: #7c7264;
+  --brass: #d4a657;
+  --brass-dim: rgba(185, 147, 76, 0.3);
+  --panel-bg: rgba(11, 9, 8, 0.88);
+  --text-primary: #e4dac8;
+  --text-muted: #8b8071;
   --text-key: #cbbca3;
   --key-bg: #14110e;
 }
@@ -39,6 +43,7 @@ body {
 }
 
 .canvas-container {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -58,12 +63,159 @@ body {
   cursor: crosshair;
 }
 
+/* Single-screen Rig Switcher Bar */
+.rig-bar {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: var(--panel-bg);
+  border: 1px solid var(--brass-dim);
+  border-radius: 5px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+  z-index: 10;
+}
+
+.rig-name {
+  min-width: 150px;
+  text-align: center;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 13px;
+  letter-spacing: 0.03em;
+  color: var(--text-primary);
+}
+
+.hud-btn {
+  padding: 4px 9px;
+  font-size: 11px;
+  color: var(--text-primary);
+  background: #1b1612;
+  border: 1px solid var(--brass-dim);
+  border-radius: 3px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.hud-btn:hover {
+  background: #2b221a;
+  border-color: var(--brass);
+}
+
+.hud-btn-accent {
+  background: rgba(185, 147, 76, 0.18);
+  color: var(--brass);
+  font-weight: 600;
+}
+
+.hud-btn-accent:hover {
+  background: rgba(185, 147, 76, 0.32);
+}
+
+/* Equipment Inspector Overlay */
+.inspector-panel {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  width: 310px;
+  max-width: calc(100% - 32px);
+  padding: 14px 16px;
+  background: var(--panel-bg);
+  border: 1px solid var(--brass-dim);
+  border-radius: 6px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.8);
+  color: var(--text-primary);
+  z-index: 12;
+  backdrop-filter: blur(4px);
+}
+
+.inspector-panel.hidden {
+  display: none;
+}
+
+.inspector-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(185, 147, 76, 0.18);
+}
+
+.inspector-title {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 15px;
+  color: var(--brass);
+  letter-spacing: 0.03em;
+}
+
+.inspector-subtitle {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.inspector-summary {
+  margin-top: 9px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #c9beab;
+}
+
+.inspector-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.control-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.control-row-inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.control-label {
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+}
+
+.control-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: var(--brass);
+}
+
+.inspector-controls input[type="range"] {
+  width: 100%;
+  accent-color: var(--brass);
+  cursor: pointer;
+}
+
+.inspector-status {
+  margin-top: 10px;
+  min-height: 16px;
+  font-size: 11px;
+  font-style: italic;
+  color: #e2be79;
+}
+
 .controls-hint {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   font-size: 11px;
   letter-spacing: 0.03em;
   color: var(--text-muted);

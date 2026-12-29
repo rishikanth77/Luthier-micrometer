@@ -70,7 +70,7 @@
       }
     }
 
-    drawMoonlightShaft(elapsed) {
+    drawMoonlightShaft(elapsed, shutterFactor = 0.7) {
       const ctx = this.ctx;
       const wb = this.workshopScene.windowBounds;
       const drift = Math.sin(elapsed * 0.42) * 14;
@@ -79,8 +79,8 @@
       ctx.globalCompositeOperation = 'screen';
 
       const beamGrad = ctx.createLinearGradient(wb.x + 80, wb.y, wb.x - 120, this.height);
-      beamGrad.addColorStop(0, `rgba(${this.palette.moonlight}, 0.22)`);
-      beamGrad.addColorStop(0.45, `rgba(${this.palette.moonlight}, 0.11)`);
+      beamGrad.addColorStop(0, `rgba(${this.palette.moonlight}, ${0.26 * shutterFactor})`);
+      beamGrad.addColorStop(0.45, `rgba(${this.palette.moonlight}, ${0.13 * shutterFactor})`);
       beamGrad.addColorStop(1, `rgba(${this.palette.moonlight}, 0)`);
 
       ctx.fillStyle = beamGrad;
@@ -388,6 +388,38 @@
       vig.addColorStop(1, 'rgba(0, 0, 0, 0.78)');
       ctx.fillStyle = vig;
       ctx.fillRect(0, 0, this.width, this.height);
+    }
+
+    drawFocusedStationRing(station, elapsed, inspecting) {
+      if (!station) return;
+
+      const ctx = this.ctx;
+      const pulse = 0.55 + 0.45 * Math.sin(elapsed * 3.1);
+      const pad = 6;
+      const x = station.x - pad;
+      const y = station.y - pad;
+      const w = station.w + pad * 2;
+      const h = station.h + pad * 2;
+      const t = inspecting ? 22 : 16;
+
+      ctx.save();
+      ctx.strokeStyle = inspecting
+        ? `rgba(227, 192, 114, ${0.72 + pulse * 0.22})`
+        : `rgba(212, 166, 87, ${0.42 + pulse * 0.25})`;
+      ctx.lineWidth = inspecting ? 2.5 : 1.8;
+      ctx.beginPath();
+      ctx.moveTo(x, y + t); ctx.lineTo(x, y); ctx.lineTo(x + t, y);
+      ctx.moveTo(x + w - t, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + t);
+      ctx.moveTo(x + w, y + h - t); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w - t, y + h);
+      ctx.moveTo(x + t, y + h); ctx.lineTo(x, y + h); ctx.lineTo(x, y + h - t);
+      ctx.stroke();
+
+      if (inspecting) {
+        ctx.fillStyle = `rgba(212, 166, 87, ${0.04 + pulse * 0.025})`;
+        ctx.fillRect(x, y, w, h);
+      }
+
+      ctx.restore();
     }
 
     drawStationOverlay(station, showLabels) {
