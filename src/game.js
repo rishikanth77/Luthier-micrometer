@@ -32,6 +32,7 @@
 
       this.hoveredStation = null;
       this.onFailure = null;
+      this.training = { inspected: false, adjusted: false, droppedMarble: false };
       this.state = this._createInitialState();
 
       this._onPointerMove = this._handlePointerMove.bind(this);
@@ -156,6 +157,7 @@
 
     toggleInspect() {
       this.interaction.toggleInspecting();
+      if (this.interaction.inspecting) this.training.inspected = true;
       this.focusLanternOnStation();
       this._notifyUI();
     }
@@ -170,6 +172,7 @@
     adjustPrimaryControl(dir) {
       const changed = this.interaction.adjustPrimaryRange(dir);
       if (changed) {
+        this.training.adjusted = true;
         this._notifyUI();
       }
     }
@@ -295,6 +298,11 @@
       r.drawHorrorEffects(s.elapsed, s.centralPressure, s.integrity);
       r.drawCalibrationHud(this.interaction.getCalibrationSummary(), s.elapsed);
       r.drawIntegrityHud(s.integrity, s.centralPressure >= 80, s.damaged, s.elapsed);
+      r.drawTrainingChecklist(
+        this.training,
+        this.interaction.getCalibrationSummary(),
+        this.marbles ? this.marbles.marbles.length > 0 : false
+      );
 
       if (s.shakeTime > 0 && !s.damaged) {
         r.ctx.restore();

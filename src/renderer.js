@@ -775,6 +775,47 @@
       ctx.restore();
     }
 
+    drawTrainingChecklist(training, summary, hasMarble) {
+      const ctx = this.ctx;
+      const steps = [
+        { done: training.inspected, text: '1. Inspect a rig (E / Click)' },
+        { done: training.adjusted, text: '2. Turn thimble (Drag / W,S)' },
+        { done: summary.done >= 1, text: '3. Lock first bridge in range' },
+        { done: summary.allDone, text: '4. Calibrate all 3 bridges' },
+        { done: training.droppedMarble || hasMarble, text: '5. Drop a marble (M)' }
+      ];
+
+      const x = 18;
+      const y = this.height - 134;
+      const w = 232;
+      const h = 118;
+      const allComplete = steps.every((s) => s.done);
+
+      ctx.save();
+      ctx.fillStyle = this.palette.overlayBg;
+      ctx.strokeStyle = allComplete ? '#5aa366' : this.palette.overlayBorder;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+      ctx.fillStyle = allComplete ? '#8ce09a' : this.palette.accent;
+      ctx.fillText(allComplete ? 'LEVEL 1 COMPLETE' : 'LEVEL 1 — TRAINING', x + 12, y + 16);
+
+      ctx.font = '11px ui-sans-serif, system-ui, -apple-system, sans-serif';
+      for (let i = 0; i < steps.length; i++) {
+        const st = steps[i];
+        ctx.fillStyle = st.done ? '#8ce09a' : '#b8ad9b';
+        ctx.fillText(`${st.done ? '✓' : '○'} ${st.text}`, x + 12, y + 36 + i * 17);
+      }
+
+      ctx.restore();
+    }
+
     drawPausedBanner() {
       const ctx = this.ctx;
       const boxW = 220;
