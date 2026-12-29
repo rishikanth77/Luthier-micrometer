@@ -716,6 +716,65 @@
       ctx.restore();
     }
 
+    drawHorrorEffects(elapsed, centralPressure, integrity) {
+      const ctx = this.ctx;
+      const tension = Math.max(
+        0,
+        Math.min(1, (centralPressure - 45) / 55 + (100 - integrity) / 140)
+      );
+
+      ctx.save();
+
+      // 1. Slow shadowy figure drifting behind the clerestory window every ~14s
+      const cycle = elapsed % 14;
+      if (cycle > 4.5 && cycle < 9.5) {
+        const wb = this.workshopScene.windowBounds;
+        const t = (cycle - 4.5) / 5;
+        const sx = wb.x + t * wb.w;
+        const sy = wb.y + wb.h - 14;
+        const alpha = Math.sin(t * Math.PI) * (0.28 + tension * 0.25);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(wb.x + 4, wb.y + 4, wb.w - 8, wb.h - 8);
+        ctx.clip();
+        ctx.fillStyle = `rgba(4, 6, 10, ${alpha})`;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy - 16, 22, 48, 0, 0, Math.PI * 2);
+        ctx.arc(sx, sy - 70, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 2. Subtle breathing darkness vignette intensifying with tension
+      const breath = 0.04 * Math.sin(elapsed * (1.2 + tension * 2.5));
+      const vigAlpha = Math.min(0.62, 0.14 + tension * 0.32 + breath);
+      const vig = ctx.createRadialGradient(
+        this.width / 2, this.height * 0.48, 220,
+        this.width / 2, this.height / 2, 740
+      );
+      vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      vig.addColorStop(1, `rgba(12, 2, 2, ${vigAlpha})`);
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, this.width, this.height);
+
+      // 3. Sparse scanline / visual disturbance tear bars at elevated tension
+      const trigger = Math.sin(elapsed * 43) * Math.sin(elapsed * 17.3);
+      if (trigger > 0.94 - tension * 0.12) {
+        const bars = 2 + Math.floor(tension * 4);
+        for (let i = 0; i < bars; i++) {
+          const y = ((elapsed * 197 + i * 173) % this.height);
+          const h = 2 + (i % 3) * 2;
+          ctx.fillStyle = i % 2 === 0
+            ? `rgba(210, 48, 38, ${0.06 + tension * 0.08})`
+            : `rgba(215, 225, 235, ${0.04 + tension * 0.05})`;
+          ctx.fillRect(0, y, this.width, h);
+        }
+      }
+
+      ctx.restore();
+    }
+
     drawPausedBanner() {
       const ctx = this.ctx;
       const boxW = 220;

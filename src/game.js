@@ -192,11 +192,11 @@
       s.lamp.poolX = l.lampPivotX + Math.sin(swayAngle) * 320;
       s.lamp.poolY = 344;
 
-      // Sparse realistic tungsten filament flicker
-      s.flickerTimer -= dt;
+      // Sparse realistic tungsten filament flicker (intensifies under high pressure)
+      s.flickerTimer -= dt * (s.centralPressure >= 55 ? 2.2 : 1);
       if (s.flickerTimer <= 0) {
-        s.flickerBurst = 0.22 + Math.random() * 0.35;
-        s.flickerTimer = 4.2 + Math.random() * 6.5;
+        s.flickerBurst = (s.centralPressure >= 80 ? 0.42 : 0.24) + Math.random() * 0.35;
+        s.flickerTimer = 3.2 + Math.random() * 5.2;
       }
 
       if (s.flickerBurst > 0) {
@@ -278,6 +278,7 @@
       r.drawAtmospherePost(s.elapsed);
       r.drawCentralPressureGauge(s.centralPressure, s.elapsed);
       if (this.marbles) this.marbles.render(r.ctx, this.interaction);
+      r.drawHorrorEffects(s.elapsed, s.centralPressure, s.integrity);
       r.drawCalibrationHud(this.interaction.getCalibrationSummary(), s.elapsed);
       r.drawIntegrityHud(s.integrity, s.centralPressure >= 80, s.damaged, s.elapsed);
 
