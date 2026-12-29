@@ -472,6 +472,112 @@
       ctx.restore();
     }
 
+    drawCentralPressureGauge(pressurePct, elapsed) {
+      const ctx = this.ctx;
+      const cx = this.width / 2;
+      const cy = 228;
+      const r = 46;
+
+      const clamped = Math.max(0, Math.min(100, pressurePct));
+      const zone = clamped >= 80 ? 'CRITICAL' : clamped >= 55 ? 'WARNING' : 'SAFE';
+      const pulse = zone === 'CRITICAL' ? 0.55 + 0.45 * Math.sin(elapsed * 8.5) : 0;
+
+      ctx.save();
+
+      // Subtle danger glow behind bezel in critical redline
+      if (zone === 'CRITICAL') {
+        const g = ctx.createRadialGradient(cx, cy, r * 0.6, cx, cy, r + 26);
+        g.addColorStop(0, `rgba(200, 55, 45, ${0.32 + pulse * 0.24})`);
+        g.addColorStop(1, 'rgba(200, 55, 45, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r + 26, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Outer cast-brass casing & shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.62)';
+      ctx.beginPath();
+      ctx.arc(cx, cy + 4, r + 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#1b1714';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r + 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = zone === 'CRITICAL' ? '#c84b31' : '#c89d54';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Cream dial face
+      ctx.fillStyle = '#dfd3bc';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r - 1, 0, Math.PI * 2);
+      ctx.fill();
+
+      const startAng = Math.PI * 0.78;
+      const endAng = Math.PI * 2.22;
+      const span = endAng - startAng;
+
+      // Safe zone (0-55%)
+      ctx.strokeStyle = '#4d8c57';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r - 8, startAng, startAng + span * 0.55);
+      ctx.stroke();
+
+      // Warning zone (55-80%)
+      ctx.strokeStyle = '#d4a039';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r - 8, startAng + span * 0.55, startAng + span * 0.8);
+      ctx.stroke();
+
+      // Critical redline zone (80-100%)
+      ctx.strokeStyle = '#c8372d';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r - 8, startAng + span * 0.8, endAng);
+      ctx.stroke();
+
+      // Graduation ticks
+      for (let i = 0; i <= 10; i++) {
+        const ang = startAng + (i / 10) * span;
+        const inner = i % 2 === 0 ? r - 15 : r - 12;
+        ctx.strokeStyle = i >= 8 ? '#8a1f18' : '#261e16';
+        ctx.lineWidth = i % 2 === 0 ? 1.6 : 1;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * inner, cy + Math.sin(ang) * inner);
+        ctx.lineTo(cx + Math.cos(ang) * (r - 4), cy + Math.sin(ang) * (r - 4));
+        ctx.stroke();
+      }
+
+      // Live needle
+      const needleAng = startAng + (clamped / 100) * span;
+      ctx.strokeStyle = '#1b140f';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(needleAng) * (r - 12), cy + Math.sin(needleAng) * (r - 12));
+      ctx.stroke();
+
+      ctx.fillStyle = '#c89d54';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Readout & zone badge inside lower dial face
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+      ctx.fillStyle = '#1c1510';
+      ctx.fillText(`${Math.round(clamped)}%`, cx, cy + 16);
+
+      ctx.font = 'bold 8px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+      ctx.fillStyle = zone === 'CRITICAL' ? '#a8231a' : zone === 'WARNING' ? '#8c6111' : '#2e5c35';
+      ctx.fillText(zone, cx, cy + 27);
+
+      ctx.restore();
+    }
+
     drawPausedBanner() {
       const ctx = this.ctx;
       const boxW = 220;

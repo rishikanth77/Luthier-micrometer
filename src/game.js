@@ -66,6 +66,7 @@
         flickerTimer: 3.5,
         flickerBurst: 0,
         pilotPulse: 0.5,
+        centralPressure: 55,
         lamp: {
           angle: 0,
           x: l.lampPivotX,
@@ -204,6 +205,16 @@
       const latheOn = this.interaction.getControlValue('lathe', 'power');
       s.pilotPulse = latheOn ? 0.5 + 0.5 * Math.sin(s.elapsed * 1.9) : 0;
 
+      // Compute combined central pressure from the 3 micrometer workbench rigs
+      const mainOpening = this.interaction.getControlValue('main-bench', 'micrometer') ?? 2.85;
+      const mainLocked = Boolean(this.interaction.getControlValue('main-bench', 'clamp'));
+      const mainP = (mainLocked ? 40 : 12) + ((5 - mainOpening) / 5) * 60;
+      const carveP = this.interaction.getControlValue('carving-bench', 'vice') ?? 60;
+      const calOffset = this.interaction.getControlValue('precision-bench', 'dialZero') ?? 0.04;
+      const calP = 50 + calOffset * 40;
+      const targetCentral = Math.max(0, Math.min(100, (mainP * 0.5) + (carveP * 0.3) + (calP * 0.2)));
+      s.centralPressure += (targetCentral - s.centralPressure) * (1 - Math.exp(-dt * 9));
+
       // Ease pointer lantern slightly for organic handheld weight
       const ease = 1 - Math.exp(-dt * 11);
       this.pointer.x += (this.pointer.targetX - this.pointer.x) * ease;
@@ -239,6 +250,7 @@
       r.drawDarknessLightmap(s.lamp, this.pointer, this.lanternEnabled, s.pilotPulse);
       r.drawPendantFixture(s.lamp);
       r.drawAtmospherePost(s.elapsed);
+      r.drawCentralPressureGauge(s.centralPressure, s.elapsed);
 
       r.drawFocusedStationRing(
         this.interaction.getFocusedStation(),
