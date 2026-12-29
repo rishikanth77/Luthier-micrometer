@@ -127,6 +127,25 @@
           label: targets.label
         }
       );
+
+      // Update live calibration target & hold-progress readout inside inspector status
+      if (inspectorStatus) {
+        const cal = interaction.getCalibrationState(station.id);
+        if (cal) {
+          const curP = Math.round(interaction.getBridgePressure(station.id));
+          if (cal.calibrated) {
+            inspectorStatus.textContent = `CALIBRATED — Target ${cal.min}–${cal.max}% locked.`;
+            inspectorStatus.style.color = '#8ce09a';
+          } else {
+            const pct = Math.round((cal.hold / cal.required) * 100);
+            const inRange = curP >= cal.min && curP <= cal.max;
+            inspectorStatus.textContent = inRange
+              ? `In range (${curP}%) — Hold steady: ${pct}%`
+              : `Target: ${cal.min}–${cal.max}%  |  Current: ${curP}%`;
+            inspectorStatus.style.color = inRange ? '#8ce09a' : '#e2be79';
+          }
+        }
+      }
     }
 
     if (rigPreviewCanvas) {

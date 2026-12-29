@@ -251,6 +251,7 @@
       r.drawPendantFixture(s.lamp);
       r.drawAtmospherePost(s.elapsed);
       r.drawCentralPressureGauge(s.centralPressure, s.elapsed);
+      r.drawCalibrationHud(this.interaction.getCalibrationSummary(), s.elapsed);
 
       r.drawFocusedStationRing(
         this.interaction.getFocusedStation(),

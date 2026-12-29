@@ -19,6 +19,46 @@
 
       // Per-station interactive control states
       this.controls = this._createInitialControls();
+
+      // Narrow bridge calibration targets & progress (3 workbench micrometer rigs)
+      this.calibration = this._createInitialCalibration();
+    }
+
+    _createInitialCalibration() {
+      return {
+        'main-bench':      { label: 'Main Bridge',        min: 42, max: 58, hold: 0, required: 1.2, calibrated: false },
+        'carving-bench':   { label: 'Carving Bridge',     min: 60, max: 74, hold: 0, required: 1.2, calibrated: false },
+        'precision-bench': { label: 'Calibration Bridge', min: 46, max: 56, hold: 0, required: 1.2, calibrated: false }
+      };
+    }
+
+    getBridgePressure(stationId) {
+      if (stationId === 'main-bench') {
+        const opening = this.getControlValue('main-bench', 'micrometer') ?? 2.85;
+        const locked = Boolean(this.getControlValue('main-bench', 'clamp'));
+        return Math.min(100, Math.max(0, (locked ? 40 : 12) + ((5 - opening) / 5) * 60));
+      }
+      if (stationId === 'carving-bench') {
+        return Math.min(100, Math.max(0, this.getControlValue('carving-bench', 'vice') ?? 60));
+      }
+      if (stationId === 'precision-bench') {
+        const offset = this.getControlValue('precision-bench', 'dialZero') ?? 0.04;
+        return Math.min(100, Math.max(0, 50 + offset * 40));
+      }
+      return 0;
+    }
+
+    getCalibrationState(stationId) {
+      return this.calibration[stationId] || null;
+    }
+
+    getCalibrationSummary() {
+      const ids = Object.keys(this.calibration);
+      let done = 0;
+      for (const id of ids) {
+        if (this.calibration[id].calibrated) done += 1;
+      }
+      return { done, total: ids.length, allDone: done === ids.length };
     }
 
     _createInitialControls() {
@@ -86,6 +126,7 @@
       this.statusMessage = '';
       this.statusTimer = 0;
       this.controls = this._createInitialControls();
+      this.calibration = this._createInitialCalibration();
     }
 
     getFocusedStation() {
@@ -197,6 +238,24 @@
         this.statusTimer = Math.max(0, this.statusTimer - dt);
         if (this.statusTimer === 0) {
           this.statusMessage = '';
+        }
+      }
+
+      // Advance narrow bridge calibration timers when tension sits in target range
+      const ids = Object.keys(this.calibration);
+      for (const id of ids) {
+        const cal = this.calibration[id];
+        if (cal.calibrated) continue;
+
+        const p = this.getBridgePressure(id);
+        if (p >= cal.min && p <= cal.max) {
+          cal.hold = Math.min(cal.required, cal.hold + dt);
+          if (cal.hold >= cal.required) {
+            cal.calibrated = true;
+            this._setStatus(`${cal.label} calibrated!`);
+          }
+        } else {
+          cal.hold = Math.max(0, cal.hold - dt * 1.5);
         }
       }
     }

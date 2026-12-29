@@ -578,6 +578,56 @@
       ctx.restore();
     }
 
+    drawCalibrationHud(summary, elapsed) {
+      const ctx = this.ctx;
+      const x = 18;
+      const y = 16;
+      const w = 186;
+      const h = 44;
+
+      ctx.save();
+      ctx.fillStyle = this.palette.overlayBg;
+      ctx.strokeStyle = summary.allDone ? '#5aa366' : this.palette.overlayBorder;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+      ctx.fillStyle = summary.allDone ? '#7ad489' : this.palette.textSecondary;
+      ctx.fillText('BRIDGE CALIBRATION', x + 12, y + 15);
+
+      ctx.font = 'bold 14px Georgia, "Times New Roman", serif';
+      ctx.fillStyle = summary.allDone ? '#9ae6a7' : this.palette.accent;
+      ctx.fillText(`${summary.done} / ${summary.total} LOCKED`, x + 12, y + 31);
+
+      if (summary.allDone) {
+        const pulse = 0.7 + 0.3 * Math.sin(elapsed * 3.5);
+        const bw = 310;
+        const bh = 46;
+        const bx = (this.width - bw) / 2;
+        const by = 22;
+
+        ctx.fillStyle = 'rgba(10, 22, 14, 0.88)';
+        ctx.strokeStyle = `rgba(98, 186, 112, ${pulse})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, bw, bh, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 14px Georgia, "Times New Roman", serif';
+        ctx.fillStyle = '#9ae6a7';
+        ctx.fillText('ALL BRIDGES CALIBRATED', this.width / 2, by + bh / 2);
+      }
+
+      ctx.restore();
+    }
+
     drawPausedBanner() {
       const ctx = this.ctx;
       const boxW = 220;
