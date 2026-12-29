@@ -28,15 +28,15 @@
     _createInitialCalibration(level = this.level) {
       if (level >= 2) {
         return {
-          'main-bench':      { label: 'Main Bridge',        tier: 1, min: 46, max: 54, hold: 0, required: 1.5, drift: 0.6, calibrated: false },
-          'carving-bench':   { label: 'Carving Bridge',     tier: 2, min: 64, max: 70, hold: 0, required: 1.8, drift: 1.0, calibrated: false },
-          'precision-bench': { label: 'Calibration Bridge', tier: 3, min: 49, max: 53, hold: 0, required: 2.0, drift: 1.3, calibrated: false }
+          'main-bench':      { label: 'Main Bridge',        tier: 1, min: 45, max: 55, hold: 0, required: 1.5, drift: 0.5, calibrated: false },
+          'carving-bench':   { label: 'Carving Bridge',     tier: 2, min: 63, max: 71, hold: 0, required: 1.8, drift: 0.9, calibrated: false },
+          'precision-bench': { label: 'Calibration Bridge', tier: 3, min: 48, max: 54, hold: 0, required: 2.1, drift: 1.2, calibrated: false }
         };
       }
       return {
-        'main-bench':      { label: 'Main Bridge',        tier: 1, min: 42, max: 58, hold: 0, required: 1.0, drift: 0,   calibrated: false },
-        'carving-bench':   { label: 'Carving Bridge',     tier: 2, min: 62, max: 72, hold: 0, required: 1.4, drift: 0.4, calibrated: false },
-        'precision-bench': { label: 'Calibration Bridge', tier: 3, min: 48, max: 54, hold: 0, required: 1.8, drift: 0.8, calibrated: false }
+        'main-bench':      { label: 'Main Bridge',        tier: 1, min: 40, max: 60, hold: 0, required: 0.9, drift: 0,   calibrated: false },
+        'carving-bench':   { label: 'Carving Bridge',     tier: 2, min: 60, max: 72, hold: 0, required: 1.2, drift: 0.3, calibrated: false },
+        'precision-bench': { label: 'Calibration Bridge', tier: 3, min: 46, max: 56, hold: 0, required: 1.5, drift: 0.5, calibrated: false }
       };
     }
 
@@ -317,7 +317,8 @@
             this._setStatus(`Tier ${cal.tier} ${cal.label} calibrated!`);
           }
         } else {
-          cal.hold = Math.max(0, cal.hold - dt * 1.5);
+          const decayRate = this.level >= 2 ? 2.0 : 1.1;
+          cal.hold = Math.max(0, cal.hold - dt * decayRate);
         }
       }
     }
