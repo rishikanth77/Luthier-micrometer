@@ -22,7 +22,10 @@
       fixedStep: config.fixedStep,
       maxFrameDelta: config.maxFrameDelta,
       onUpdate: (dt) => game.update(dt),
-      onRender: (alpha, stats, paused) => game.render(alpha, stats, paused)
+      onRender: (alpha, stats, paused) => {
+        game.render(alpha, stats, paused);
+        renderRigPreview();
+      }
     });
 
     // Inspector DOM elements
@@ -42,6 +45,55 @@
 
     const RIG_PREVIEW_STATIONS = new Set(['main-bench', 'carving-bench', 'precision-bench']);
 
+    // Smooth dial-driven tension state for responsive screw-thimble rotation
+    const dialState = {
+      dragging: false,
+      lastX: 0,
+      targetOpening: 2.85,
+      targetPressure: 68,
+      displayOpening: 2.85,
+      displayPressure: 68
+    };
+
+    function readRigTargets(stationId) {
+      if (stationId === 'main-bench') {
+        const opening = interaction.getControlValue('main-bench', 'micrometer') ?? 2.85;
+        const locked = Boolean(interaction.getControlValue('main-bench', 'clamp'));
+        const pressure = Math.min(100, Math.max(0, Math.round((locked ? 40 : 12) + ((5 - opening) / 5) * 60)));
+        return { opening, pressure, locked, label: 'RIG I — MAIN SOUNDBOARD' };
+      }
+      if (stationId === 'carving-bench') {
+        const pressure = interaction.getControlValue('carving-bench', 'vice') ?? 60;
+        const opening = 1.2 + (1 - pressure / 100) * 2.8;
+        return { opening, pressure, locked: pressure >= 40, label: 'RIG II — CARVING BRIDGE' };
+      }
+      if (stationId === 'precision-bench') {
+        const offset = interaction.getControlValue('precision-bench', 'dialZero') ?? 0.04;
+        const opening = Math.max(0, Math.min(5, 2.5 + offset));
+        const pressure = Math.min(100, Math.max(0, Math.round(50 + offset * 40)));
+        const locked = Boolean(interaction.getControlValue('precision-bench', 'varnish'));
+        return { opening, pressure, locked, label: 'RIG III — CALIBRATION' };
+      }
+      return { opening: 2.5, pressure: 50, locked: true, label: 'SOUNDBOARD RIG' };
+    }
+
+    function applyDialDelta(deltaNorm) {
+      const station = interaction.getFocusedStation();
+      if (!RIG_PREVIEW_STATIONS.has(station.id)) return;
+
+      if (station.id === 'main-bench') {
+        const cur = interaction.getControlValue('main-bench', 'micrometer') ?? 2.85;
+        interaction.setRangeControl('main-bench', 'micrometer', cur - deltaNorm * 5);
+      } else if (station.id === 'carving-bench') {
+        const cur = interaction.getControlValue('carving-bench', 'vice') ?? 60;
+        interaction.setRangeControl('carving-bench', 'vice', cur + deltaNorm * 100);
+      } else if (station.id === 'precision-bench') {
+        const cur = interaction.getControlValue('precision-bench', 'dialZero') ?? 0.04;
+        interaction.setRangeControl('precision-bench', 'dialZero', cur + deltaNorm * 2);
+      }
+      syncUI();
+    }
+
     function renderRigPreview() {
       if (!rigPreviewCanvas || !rigPreviewCtx || !App.MicrometerRigRenderer) return;
       const station = interaction.getFocusedStation();
@@ -54,28 +106,13 @@
 
       rigPreviewCanvas.classList.remove('hidden');
 
-      let openingMm = 2.5;
-      let pressurePct = 50;
-      let locked = true;
-      let label = 'SOUNDBOARD RIG';
+      const targets = readRigTargets(station.id);
+      dialState.targetOpening = targets.opening;
+      dialState.targetPressure = targets.pressure;
 
-      if (station.id === 'main-bench') {
-        openingMm = interaction.getControlValue('main-bench', 'micrometer') ?? 2.85;
-        locked = Boolean(interaction.getControlValue('main-bench', 'clamp'));
-        pressurePct = locked ? 68 : 22;
-        label = 'RIG I — MAIN SOUNDBOARD';
-      } else if (station.id === 'carving-bench') {
-        pressurePct = interaction.getControlValue('carving-bench', 'vice') ?? 60;
-        openingMm = 1.2 + (1 - pressurePct / 100) * 2.8;
-        locked = pressurePct >= 40;
-        label = 'RIG II — CARVING BRIDGE';
-      } else if (station.id === 'precision-bench') {
-        const offset = interaction.getControlValue('precision-bench', 'dialZero') ?? 0.04;
-        openingMm = Math.max(0, Math.min(5, 2.5 + offset));
-        pressurePct = Math.min(100, Math.max(0, 50 + offset * 40));
-        locked = Boolean(interaction.getControlValue('precision-bench', 'varnish'));
-        label = 'RIG III — CALIBRATION';
-      }
+      // Smooth spring-like interpolation toward target thimble/pressure values
+      dialState.displayOpening += (dialState.targetOpening - dialState.displayOpening) * 0.28;
+      dialState.displayPressure += (dialState.targetPressure - dialState.displayPressure) * 0.22;
 
       App.MicrometerRigRenderer.drawRig(
         rigPreviewCtx,
@@ -83,8 +120,44 @@
         0,
         rigPreviewCanvas.width,
         rigPreviewCanvas.height,
-        { openingMm, pressurePct, locked, label }
+        {
+          openingMm: dialState.displayOpening,
+          pressurePct: dialState.displayPressure,
+          locked: targets.locked,
+          label: targets.label
+        }
       );
+    }
+
+    if (rigPreviewCanvas) {
+      rigPreviewCanvas.style.cursor = 'ew-resize';
+      rigPreviewCanvas.title = 'Drag left/right or scroll to rotate screw-thimble';
+
+      rigPreviewCanvas.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        dialState.dragging = true;
+        dialState.lastX = e.clientX;
+        if (rigPreviewCanvas.setPointerCapture) {
+          rigPreviewCanvas.setPointerCapture(e.pointerId);
+        }
+      });
+
+      rigPreviewCanvas.addEventListener('pointermove', (e) => {
+        if (!dialState.dragging) return;
+        const dx = e.clientX - dialState.lastX;
+        dialState.lastX = e.clientX;
+        applyDialDelta(dx * 0.0045);
+      });
+
+      const endDrag = () => { dialState.dragging = false; };
+      rigPreviewCanvas.addEventListener('pointerup', endDrag);
+      rigPreviewCanvas.addEventListener('pointercancel', endDrag);
+
+      rigPreviewCanvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const dir = e.deltaY < 0 ? 1 : -1;
+        applyDialDelta(dir * 0.02);
+      }, { passive: false });
     }
 
     function syncUI() {
