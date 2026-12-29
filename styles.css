@@ -246,3 +246,124 @@ body {
   border: 1px solid var(--border-frame);
   border-radius: 3px;
 }
+
+/* Horror Main Menu & State Overlays */
+.menu-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at center, rgba(10, 8, 7, 0.56) 0%, rgba(4, 3, 3, 0.88) 78%);
+  backdrop-filter: blur(3px);
+  z-index: 30;
+}
+
+.menu-overlay.hidden,
+.menu-card.hidden {
+  display: none;
+}
+
+.menu-card {
+  width: 340px;
+  max-width: calc(100% - 32px);
+  padding: 28px 26px;
+  background: rgba(12, 9, 8, 0.94);
+  border: 1px solid var(--brass-dim);
+  border-radius: 8px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.9);
+  text-align: center;
+}
+
+.menu-card-danger {
+  border-color: rgba(200, 55, 45, 0.65);
+}
+
+.menu-card-victory {
+  border-color: rgba(98, 186, 112, 0.6);
+}
+
+.menu-title {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 28px;
+  letter-spacing: 0.14em;
+  line-height: 1.12;
+  color: var(--text-primary);
+}
+
+.menu-title span {
+  color: var(--brass);
+  font-size: 22px;
+  letter-spacing: 0.18em;
+}
+
+.menu-tagline {
+  margin-top: 10px;
+  font-size: 12px;
+  font-style: italic;
+  color: var(--text-muted);
+}
+
+.menu-subtitle {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 18px;
+  letter-spacing: 0.14em;
+  color: var(--brass);
+  margin-bottom: 14px;
+}
+
+.danger-text { color: #ff7c70; }
+.victory-text { color: #8ce09a; }
+
+.menu-text {
+  font-size: 12px;
+  line-height: 1.55;
+  color: #cbc0ad;
+  margin-bottom: 16px;
+}
+
+.menu-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.menu-btn {
+  width: 100%;
+  padding: 9px 14px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: var(--text-primary);
+  background: #1a1511;
+  border: 1px solid var(--brass-dim);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+.menu-btn:hover {
+  background: #2a2018;
+  border-color: var(--brass);
+}
+
+.menu-btn-primary {
+  background: rgba(185, 147, 76, 0.22);
+  border-color: var(--brass);
+  color: #f3d79b;
+  font-weight: 600;
+}
+
+.sound-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  margin: 10px 0 4px;
+}
+
+.sound-row input[type="range"] {
+  width: 100%;
+  accent-color: var(--brass);
+}

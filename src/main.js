@@ -306,7 +306,113 @@
     game.onFailure = () => {
       audio.unlock();
       audio.playFailureImpact();
+      showMenu('gameover');
     };
+
+    // --- Menu & Game State Overlay Wiring ---
+    const menuOverlay = document.getElementById('menu-overlay');
+    const menuCards = {
+      main: document.getElementById('menu-main'),
+      levels: document.getElementById('menu-levels'),
+      instructions: document.getElementById('menu-instructions'),
+      sound: document.getElementById('menu-sound'),
+      pause: document.getElementById('menu-pause'),
+      gameover: document.getElementById('menu-gameover'),
+      victory: document.getElementById('menu-victory')
+    };
+    const victoryStats = document.getElementById('victory-stats');
+    const btnVictoryNext = document.getElementById('btn-victory-next');
+    const btnToggleMute = document.getElementById('btn-toggle-mute');
+    const soundVolume = document.getElementById('sound-volume');
+
+    let activeMenu = 'main';
+    let victoryShown = false;
+    let lastSoundReturn = 'main';
+
+    function showMenu(name) {
+      activeMenu = name;
+      if (!menuOverlay) return;
+      if (!name) {
+        menuOverlay.classList.add('hidden');
+        loop.setPaused(false);
+        return;
+      }
+      menuOverlay.classList.remove('hidden');
+      Object.keys(menuCards).forEach((k) => {
+        if (menuCards[k]) menuCards[k].classList.toggle('hidden', k !== name);
+      });
+      loop.setPaused(name !== 'main');
+    }
+
+    function startLevel(lvl) {
+      audio.unlock();
+      victoryShown = false;
+      interaction.setLevel(lvl);
+      game.reset();
+      showMenu(null);
+    }
+
+    const bind = (id, fn) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('click', fn);
+    };
+
+    bind('btn-start-game', () => startLevel(1));
+    bind('btn-continue-game', () => { audio.unlock(); showMenu(null); });
+    bind('btn-open-levels', () => showMenu('levels'));
+    bind('btn-open-instructions', () => showMenu('instructions'));
+    bind('btn-open-sound', () => { lastSoundReturn = 'main'; showMenu('sound'); });
+    bind('btn-levels-back', () => showMenu('main'));
+    bind('btn-instructions-back', () => showMenu('main'));
+    bind('btn-sound-back', () => showMenu(lastSoundReturn));
+    bind('btn-select-lvl1', () => startLevel(1));
+    bind('btn-select-lvl2', () => startLevel(2));
+    bind('btn-resume-game', () => showMenu(null));
+    bind('btn-pause-restart', () => startLevel(interaction.level));
+    bind('btn-pause-sound', () => { lastSoundReturn = 'pause'; showMenu('sound'); });
+    bind('btn-pause-menu', () => showMenu('main'));
+    bind('btn-gameover-restart', () => startLevel(interaction.level));
+    bind('btn-gameover-menu', () => showMenu('main'));
+    bind('btn-victory-next', () => startLevel(interaction.level === 1 ? 2 : 1));
+    bind('btn-victory-replay', () => startLevel(interaction.level));
+    bind('btn-victory-menu', () => showMenu('main'));
+
+    if (btnToggleMute) {
+      btnToggleMute.addEventListener('click', () => {
+        audio.unlock();
+        const muted = audio.toggleMute();
+        btnToggleMute.textContent = muted ? 'Audio: OFF' : 'Audio: ON';
+      });
+    }
+    if (soundVolume) {
+      soundVolume.addEventListener('input', (e) => {
+        audio.unlock();
+        if (audio.masterGain && audio.ctx && !audio.muted) {
+          audio.masterGain.gain.setTargetAtTime(Number(e.target.value) / 100, audio.ctx.currentTime, 0.04);
+        }
+      });
+    }
+
+    // Show Victory screen once when all 3 bridges lock calibrated
+    const _origRender = game.render.bind(game);
+    game.render = (alpha, stats, paused) => {
+      _origRender(alpha, stats, paused);
+      const summary = interaction.getCalibrationSummary();
+      if (summary.allDone && !victoryShown && !activeMenu && !game.state.damaged) {
+        victoryShown = true;
+        audio.unlock();
+        audio.playCalibratedChime();
+        if (victoryStats) {
+          victoryStats.textContent = `Level ${interaction.level} calibrated — Accuracy: ${summary.accuracy}% (${summary.grade})`;
+        }
+        if (btnVictoryNext) {
+          btnVictoryNext.textContent = interaction.level === 1 ? 'Next Level (Level 2)' : 'Play Again (Level 1)';
+        }
+        showMenu('victory');
+      }
+    };
+
+    showMenu('main');
 
     if (btnPrevRig) btnPrevRig.addEventListener('click', () => game.moveRig(-1));
     if (btnNextRig) btnNextRig.addEventListener('click', () => game.moveRig(1));
@@ -406,7 +512,11 @@
         case 'Space':
           event.preventDefault();
           pausedByVisibility = false;
-          loop.togglePause();
+          if (activeMenu === 'pause') {
+            showMenu(null);
+          } else if (!activeMenu) {
+            showMenu('pause');
+          }
           break;
         case 'KeyL':
           game.toggleLantern();
