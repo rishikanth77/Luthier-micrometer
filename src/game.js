@@ -4,31 +4,74 @@
   const App = (root.GameApp = root.GameApp || {});
 
   /**
-   * Owns game state, simulation updates, and scene rendering calls.
-   * Replace the placeholder orbital marker with your own entities and systems.
+   * Drives simulation for the single-screen acoustic workshop:
+   * swinging pendant lamp, filament flicker, lathe pilot pulse,
+   * drifting dust motes, and smooth pointer inspection lantern.
    */
   class Game {
-    constructor(canvasManager, renderer, config) {
+    constructor(canvasManager, renderer, workshopScene, config) {
       this.canvasManager = canvasManager;
       this.renderer = renderer;
+      this.workshopScene = workshopScene;
       this.config = config;
 
       this.showDebug = config.showDebugOverlay;
-      this.pointer = { x: 0, y: 0, active: false };
+      this.showStationLabels = config.showStationLabels;
+      this.lanternEnabled = config.enablePointerLantern;
+
+      this.pointer = {
+        x: config.logicalWidth / 2,
+        y: config.logicalHeight / 2,
+        targetX: config.logicalWidth / 2,
+        targetY: config.logicalHeight / 2,
+        active: false
+      };
+
+      this.hoveredStation = null;
       this.state = this._createInitialState();
 
       this._onPointerMove = this._handlePointerMove.bind(this);
       this._onPointerLeave = this._handlePointerLeave.bind(this);
     }
 
+    _createDustMotes(count) {
+      const motes = [];
+      let seed = 88421;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+
+      for (let i = 0; i < count; i++) {
+        motes.push({
+          x: rand() * this.config.logicalWidth,
+          y: rand() * this.config.logicalHeight,
+          vx: (rand() - 0.5) * 9,
+          vy: -3 - rand() * 8,
+          size: 0.9 + rand() * 1.9,
+          alpha: 0.28 + rand() * 0.52,
+          phase: rand() * Math.PI * 2
+        });
+      }
+      return motes;
+    }
+
     _createInitialState() {
+      const l = this.config.lighting;
       return {
         elapsed: 0,
-        orbitAngle: 0,
-        orbitRadius: 185,
-        markerAngle: 0,
-        markerX: this.config.logicalWidth / 2 + 185,
-        markerY: this.config.logicalHeight / 2
+        flickerTimer: 3.5,
+        flickerBurst: 0,
+        pilotPulse: 0.5,
+        lamp: {
+          angle: 0,
+          x: l.lampPivotX,
+          y: l.lampPivotY + l.lampCableLength,
+          poolX: l.lampPivotX,
+          poolY: 342,
+          intensity: 1
+        },
+        motes: this._createDustMotes(78)
       };
     }
 
@@ -46,6 +89,7 @@
 
     reset() {
       this.state = this._createInitialState();
+      this.hoveredStation = null;
     }
 
     toggleDebug() {
@@ -53,16 +97,69 @@
       return this.showDebug;
     }
 
+    toggleLantern() {
+      this.lanternEnabled = !this.lanternEnabled;
+      return this.lanternEnabled;
+    }
+
+    toggleLabels() {
+      this.showStationLabels = !this.showStationLabels;
+      return this.showStationLabels;
+    }
+
     update(dt) {
       const s = this.state;
-      const cx = this.config.logicalWidth / 2;
-      const cy = this.config.logicalHeight / 2;
+      const l = this.config.lighting;
+      const w = this.config.logicalWidth;
+      const h = this.config.logicalHeight;
 
       s.elapsed += dt;
-      s.orbitAngle += dt * 0.85;
-      s.markerAngle += dt * 2.2;
-      s.markerX = cx + Math.cos(s.orbitAngle) * s.orbitRadius;
-      s.markerY = cy + Math.sin(s.orbitAngle) * s.orbitRadius * 0.65;
+
+      // Gentle overhead lamp pendulum sway
+      const swayAngle = Math.sin(s.elapsed * 0.85) * 0.085 + Math.sin(s.elapsed * 0.37) * 0.025;
+      s.lamp.angle = swayAngle;
+      s.lamp.x = l.lampPivotX + Math.sin(swayAngle) * l.lampCableLength;
+      s.lamp.y = l.lampPivotY + Math.cos(swayAngle) * l.lampCableLength;
+      s.lamp.poolX = l.lampPivotX + Math.sin(swayAngle) * 320;
+      s.lamp.poolY = 344;
+
+      // Sparse realistic tungsten filament flicker
+      s.flickerTimer -= dt;
+      if (s.flickerTimer <= 0) {
+        s.flickerBurst = 0.22 + Math.random() * 0.35;
+        s.flickerTimer = 4.2 + Math.random() * 6.5;
+      }
+
+      if (s.flickerBurst > 0) {
+        s.flickerBurst = Math.max(0, s.flickerBurst - dt);
+        const stutter = Math.sin(s.elapsed * 78) * Math.sin(s.elapsed * 33);
+        s.lamp.intensity = stutter > 0.2 ? 0.38 : 0.86;
+      } else {
+        // Tiny warm voltage breathing
+        s.lamp.intensity = 0.96 + Math.sin(s.elapsed * 2.4) * 0.03;
+      }
+
+      // Soft pulsing crimson pilot lamp on right-side lathe
+      s.pilotPulse = 0.5 + 0.5 * Math.sin(s.elapsed * 1.9);
+
+      // Ease pointer lantern slightly for organic handheld weight
+      const ease = 1 - Math.exp(-dt * 11);
+      this.pointer.x += (this.pointer.targetX - this.pointer.x) * ease;
+      this.pointer.y += (this.pointer.targetY - this.pointer.y) * ease;
+
+      // Update floating dust / sawdust motes
+      for (let i = 0; i < s.motes.length; i++) {
+        const m = s.motes[i];
+        m.x += (m.vx + Math.sin(s.elapsed * 0.65 + m.phase) * 4) * dt;
+        m.y += m.vy * dt;
+
+        if (m.y < -8) {
+          m.y = h + 8;
+          m.x = (m.x + w * 0.37) % w;
+        }
+        if (m.x < -8) m.x = w + 8;
+        if (m.x > w + 8) m.x = -8;
+      }
     }
 
     render(_alpha, stats, paused) {
@@ -70,15 +167,15 @@
       const s = this.state;
 
       r.beginFrame();
-      r.drawGrid(40, 160);
-      r.drawCornerTicks(18, 18);
-
-      r.drawMarker(s.markerX, s.markerY, 22, s.markerAngle);
-      r.drawCenterLabel(
-        'HTML5 Canvas Starter',
-        'Game loop, DPR scaling, and renderer ready'
-      );
-      r.drawPointerReticle(this.pointer);
+      r.drawWorkshopBase();
+      r.drawMoonlightShaft(s.elapsed);
+      r.drawPendantCone(s.lamp);
+      r.drawLathePilotGlow(s.pilotPulse);
+      r.drawDustMotes(s.motes, s.lamp, this.pointer, this.lanternEnabled);
+      r.drawDarknessLightmap(s.lamp, this.pointer, this.lanternEnabled, s.pilotPulse);
+      r.drawPendantFixture(s.lamp);
+      r.drawAtmospherePost(s.elapsed);
+      r.drawStationOverlay(this.hoveredStation, this.showStationLabels);
 
       if (this.showDebug) {
         r.drawDebugOverlay(stats, this.canvasManager.getMetrics());
@@ -93,13 +190,19 @@
 
     _handlePointerMove(event) {
       const pos = this.canvasManager.clientToLogical(event.clientX, event.clientY);
-      this.pointer.x = pos.x;
-      this.pointer.y = pos.y;
-      this.pointer.active = true;
+      this.pointer.targetX = pos.x;
+      this.pointer.targetY = pos.y;
+      if (!this.pointer.active) {
+        this.pointer.x = pos.x;
+        this.pointer.y = pos.y;
+        this.pointer.active = true;
+      }
+      this.hoveredStation = this.workshopScene.getStationAt(pos.x, pos.y);
     }
 
     _handlePointerLeave() {
       this.pointer.active = false;
+      this.hoveredStation = null;
     }
   }
 

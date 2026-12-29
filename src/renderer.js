@@ -4,15 +4,53 @@
   const App = (root.GameApp = root.GameApp || {});
 
   /**
-   * High-level 2D rendering layer that operates strictly in logical coordinates.
+   * High-level 2D rendering layer that composites the cached acoustic workshop,
+   * live swinging/flickering horror lighting, volumetric dust motes, and subtle UI.
    */
   class Renderer {
-    constructor(canvasManager, config) {
+    constructor(canvasManager, workshopScene, config) {
       this.canvasManager = canvasManager;
+      this.workshopScene = workshopScene;
       this.ctx = canvasManager.ctx;
       this.width = config.logicalWidth;
       this.height = config.logicalHeight;
       this.palette = config.palette;
+      this.lighting = config.lighting;
+
+      this._lightCanvas = null;
+      this._lightCtx = null;
+      this._grainPattern = null;
+    }
+
+    init() {
+      const scale = this.lighting.lightmapScale || 0.5;
+      const lm = document.createElement('canvas');
+      lm.width = Math.max(1, Math.round(this.width * scale));
+      lm.height = Math.max(1, Math.round(this.height * scale));
+      this._lightCanvas = lm;
+      this._lightCtx = lm.getContext('2d');
+
+      this._grainPattern = this._buildGrainPattern();
+    }
+
+    _buildGrainPattern() {
+      const tile = document.createElement('canvas');
+      tile.width = 96;
+      tile.height = 96;
+      const tctx = tile.getContext('2d');
+      const img = tctx.createImageData(tile.width, tile.height);
+      const data = img.data;
+      let seed = 4219;
+      for (let i = 0; i < data.length; i += 4) {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        const v = (seed >>> 24) & 255;
+        data[i] = v;
+        data[i + 1] = v;
+        data[i + 2] = v;
+        data[i + 3] = 14;
+      }
+      tctx.putImageData(img, 0, 0);
+      return this.ctx.createPattern(tile, 'repeat');
     }
 
     beginFrame() {
@@ -23,172 +61,402 @@
     }
 
     endFrame() {
-      // Reserved for post-frame operations (e.g., flushing batched layers or effects).
+      // Reserved for post-frame passes.
     }
 
-    drawGrid(minorStep = 40, majorStep = 160) {
+    drawWorkshopBase() {
+      if (this.workshopScene && this.workshopScene.cacheCanvas) {
+        this.ctx.drawImage(this.workshopScene.cacheCanvas, 0, 0, this.width, this.height);
+      }
+    }
+
+    drawMoonlightShaft(elapsed) {
       const ctx = this.ctx;
+      const wb = this.workshopScene.windowBounds;
+      const drift = Math.sin(elapsed * 0.42) * 14;
 
       ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+
+      const beamGrad = ctx.createLinearGradient(wb.x + 80, wb.y, wb.x - 120, this.height);
+      beamGrad.addColorStop(0, `rgba(${this.palette.moonlight}, 0.22)`);
+      beamGrad.addColorStop(0.45, `rgba(${this.palette.moonlight}, 0.11)`);
+      beamGrad.addColorStop(1, `rgba(${this.palette.moonlight}, 0)`);
+
+      ctx.fillStyle = beamGrad;
+      ctx.beginPath();
+      ctx.moveTo(wb.x + 6, wb.y + 8);
+      ctx.lineTo(wb.x + wb.w - 6, wb.y + 8);
+      ctx.lineTo(wb.x + wb.w - 170 + drift, this.height);
+      ctx.lineTo(wb.x - 245 + drift, this.height);
+      ctx.closePath();
+      ctx.fill();
+
+      // Faint swaying exterior tree branch silhouettes crossing the window glow
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = 'rgba(8, 12, 18, 0.28)';
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(wb.x + 4, wb.y + 4, wb.w - 8, wb.h - 8);
+      ctx.clip();
+      const sway = Math.sin(elapsed * 0.7) * 8;
+      ctx.strokeStyle = 'rgba(8, 13, 20, 0.42)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(wb.x - 10, wb.y + 22);
+      ctx.quadraticCurveTo(wb.x + 110 + sway, wb.y + 52, wb.x + 215 + sway, wb.y + 24);
+      ctx.moveTo(wb.x + 80 + sway * 0.5, wb.y + 42);
+      ctx.quadraticCurveTo(wb.x + 125 + sway, wb.y + 80, wb.x + 168 + sway * 1.1, wb.y + 108);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    drawLathePilotGlow(pulse) {
+      const ctx = this.ctx;
+      const pos = this.workshopScene.lathePilotPos;
+      const glowRadius = 38 + pulse * 18;
+      const alpha = 0.28 + pulse * 0.22;
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(pos.x, pos.y, 1, pos.x, pos.y, glowRadius);
+      g.addColorStop(0, `rgba(235, 72, 56, ${alpha * 1.8})`);
+      g.addColorStop(0.35, `rgba(184, 50, 39, ${alpha})`);
+      g.addColorStop(1, 'rgba(184, 50, 39, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, glowRadius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Physical glass diode jewel on headstock
+      ctx.fillStyle = pulse > 0.35 ? '#ff6b57' : '#a82c22';
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    drawPendantCone(lamp) {
+      const ctx = this.ctx;
+      const intensity = lamp.intensity;
+      if (intensity <= 0.02) return;
+
+      const targetX = lamp.x + Math.sin(lamp.angle) * 260;
+      const targetY = 580;
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+
+      // Volumetric warm tungsten light cone descending onto the main workbench
+      const coneGrad = ctx.createLinearGradient(lamp.x, lamp.y, targetX, targetY);
+      coneGrad.addColorStop(0, `rgba(${this.palette.tungsten}, ${0.26 * intensity})`);
+      coneGrad.addColorStop(0.55, `rgba(${this.palette.tungsten}, ${0.09 * intensity})`);
+      coneGrad.addColorStop(1, `rgba(${this.palette.tungsten}, 0)`);
+
+      ctx.fillStyle = coneGrad;
+      ctx.beginPath();
+      ctx.moveTo(lamp.x - 24, lamp.y + 4);
+      ctx.lineTo(lamp.x + 24, lamp.y + 4);
+      ctx.lineTo(targetX + 275, targetY);
+      ctx.lineTo(targetX - 275, targetY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Warm pool bounce on top of main luthier bench
+      const poolGrad = ctx.createRadialGradient(
+        lamp.poolX, lamp.poolY, 12,
+        lamp.poolX, lamp.poolY, 265
+      );
+      poolGrad.addColorStop(0, `rgba(${this.palette.tungsten}, ${0.22 * intensity})`);
+      poolGrad.addColorStop(0.5, `rgba(218, 148, 72, ${0.08 * intensity})`);
+      poolGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = poolGrad;
+      ctx.beginPath();
+      ctx.ellipse(lamp.poolX, lamp.poolY, 265, 118, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    drawDustMotes(motes, lamp, pointer, lanternEnabled) {
+      const ctx = this.ctx;
+      const wb = this.workshopScene.windowBounds;
+
+      ctx.save();
+      for (let i = 0; i < motes.length; i++) {
+        const m = motes[i];
+
+        // Light motes strongly inside pendant cone, moonlight shaft, or pointer lantern
+        const dLamp = Math.hypot(m.x - lamp.poolX, (m.y - 260) * 0.9);
+        const lampLit = Math.max(0, 1 - dLamp / 310) * lamp.intensity;
+
+        const inMoon = m.x > wb.x - 190 && m.x < wb.x + wb.w && m.y < 560;
+        const moonLit = inMoon ? 0.36 : 0;
+
+        let pointerLit = 0;
+        if (lanternEnabled && pointer.active) {
+          const dPtr = Math.hypot(m.x - pointer.x, m.y - pointer.y);
+          pointerLit = Math.max(0, 1 - dPtr / this.lighting.lanternRadius) * 0.65;
+        }
+
+        const visibility = Math.min(1, lampLit * 0.8 + moonLit + pointerLit + 0.05) * m.alpha;
+        if (visibility <= 0.03) continue;
+
+        const warmMix = lampLit + pointerLit > moonLit;
+        ctx.fillStyle = warmMix
+          ? `rgba(255, 224, 168, ${visibility})`
+          : `rgba(182, 212, 236, ${visibility})`;
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    drawDarknessLightmap(lamp, pointer, lanternEnabled, pilotPulse) {
+      if (!this._lightCanvas || !this._lightCtx) return;
+
+      const lctx = this._lightCtx;
+      const lw = this._lightCanvas.width;
+      const lh = this._lightCanvas.height;
+      const sx = lw / this.width;
+      const sy = lh / this.height;
+
+      lctx.save();
+      lctx.globalCompositeOperation = 'source-over';
+      lctx.clearRect(0, 0, lw, lh);
+      lctx.fillStyle = `rgba(${this.lighting.ambientColor}, ${this.lighting.ambientDarkness})`;
+      lctx.fillRect(0, 0, lw, lh);
+
+      // Cut out soft visibility apertures
+      lctx.globalCompositeOperation = 'destination-out';
+
+      // 1. Main swinging pendant lamp aperture
+      const lampR = this.lighting.lampRadius * sx * (0.94 + lamp.intensity * 0.08);
+      const px = lamp.poolX * sx;
+      const py = (lamp.poolY - 30) * sy;
+      const lg = lctx.createRadialGradient(px, py, lampR * 0.08, px, py, lampR);
+      lg.addColorStop(0, `rgba(0,0,0,${Math.min(0.97, 0.94 * lamp.intensity)})`);
+      lg.addColorStop(0.45, `rgba(0,0,0,${0.66 * lamp.intensity})`);
+      lg.addColorStop(0.78, `rgba(0,0,0,${0.26 * lamp.intensity})`);
+      lg.addColorStop(1, 'rgba(0,0,0,0)');
+      lctx.fillStyle = lg;
+      lctx.beginPath();
+      lctx.arc(px, py, lampR, 0, Math.PI * 2);
+      lctx.fill();
+
+      // 2. Cold moonlight window aperture
+      const wb = this.workshopScene.windowBounds;
+      const mx = (wb.x + wb.w * 0.44) * sx;
+      const my = (wb.y + wb.h * 0.65) * sy;
+      const mr = 290 * sx;
+      const mg = lctx.createRadialGradient(mx, my, 18 * sx, mx, my, mr);
+      mg.addColorStop(0, 'rgba(0,0,0,0.82)');
+      mg.addColorStop(0.55, 'rgba(0,0,0,0.34)');
+      mg.addColorStop(1, 'rgba(0,0,0,0)');
+      lctx.fillStyle = mg;
+      lctx.beginPath();
+      lctx.arc(mx, my, mr, 0, Math.PI * 2);
+      lctx.fill();
+
+      // 3. Subtle edge visibility spill on side benches so single-screen layout reads clearly
+      const sideGlows = [
+        { x: 170, y: 420, r: 220, a: 0.38 },
+        { x: 1110, y: 440, r: 220, a: 0.36 },
+        { x: 196, y: 205, r: 165, a: 0.25 },
+        { x: 1030, y: 204, r: 120, a: 0.28 + pilotPulse * 0.14 }
+      ];
+      for (const s of sideGlows) {
+        const sg = lctx.createRadialGradient(s.x * sx, s.y * sy, 10 * sx, s.x * sx, s.y * sy, s.r * sx);
+        sg.addColorStop(0, `rgba(0,0,0,${s.a})`);
+        sg.addColorStop(1, 'rgba(0,0,0,0)');
+        lctx.fillStyle = sg;
+        lctx.beginPath();
+        lctx.arc(s.x * sx, s.y * sy, s.r * sx, 0, Math.PI * 2);
+        lctx.fill();
+      }
+
+      // 4. Interactive pointer inspection lantern cutout
+      if (lanternEnabled && pointer.active) {
+        const lr = this.lighting.lanternRadius * sx;
+        const lx = pointer.x * sx;
+        const ly = pointer.y * sy;
+        const ptrGrad = lctx.createRadialGradient(lx, ly, lr * 0.06, lx, ly, lr);
+        ptrGrad.addColorStop(0, 'rgba(0,0,0,0.94)');
+        ptrGrad.addColorStop(0.42, 'rgba(0,0,0,0.62)');
+        ptrGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        lctx.fillStyle = ptrGrad;
+        lctx.beginPath();
+        lctx.arc(lx, ly, lr, 0, Math.PI * 2);
+        lctx.fill();
+      }
+
+      lctx.restore();
+
+      // Composite half-res lightmap softly over the full scene
+      this.ctx.drawImage(this._lightCanvas, 0, 0, this.width, this.height);
+
+      // Subtle warm tint on the pointer lantern
+      if (lanternEnabled && pointer.active) {
+        this.ctx.save();
+        this.ctx.globalCompositeOperation = 'screen';
+        const wg = this.ctx.createRadialGradient(
+          pointer.x, pointer.y, 4,
+          pointer.x, pointer.y, this.lighting.lanternRadius * 0.78
+        );
+        wg.addColorStop(0, `rgba(${this.palette.lantern}, 0.14)`);
+        wg.addColorStop(0.55, `rgba(${this.palette.lantern}, 0.04)`);
+        wg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        this.ctx.fillStyle = wg;
+        this.ctx.beginPath();
+        this.ctx.arc(pointer.x, pointer.y, this.lighting.lanternRadius * 0.78, 0, Math.PI * 2);
+        this.ctx.fill();
+        this.ctx.restore();
+      }
+    }
+
+    drawPendantFixture(lamp) {
+      const ctx = this.ctx;
+      const pivotX = this.lighting.lampPivotX;
+      const pivotY = this.lighting.lampPivotY;
+
+      ctx.save();
+      // Braided cloth power cord
+      ctx.strokeStyle = '#12100e';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(pivotX, pivotY);
+      ctx.lineTo(lamp.x, lamp.y - 16);
+      ctx.stroke();
+
+      ctx.translate(lamp.x, lamp.y);
+      ctx.rotate(lamp.angle * 0.65);
+
+      // Oxidized enamel cone shade
+      ctx.fillStyle = '#151c17';
+      ctx.beginPath();
+      ctx.moveTo(-8, -16);
+      ctx.lineTo(8, -16);
+      ctx.lineTo(30, 4);
+      ctx.lineTo(-30, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#323f35';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Inner warm rim glow under shade
+      if (lamp.intensity > 0.05) {
+        ctx.fillStyle = `rgba(255, 212, 134, ${0.88 * lamp.intensity})`;
+        ctx.beginPath();
+        ctx.ellipse(0, 5, 22, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Bulb filament core
+        ctx.fillStyle = `rgba(255, 244, 214, ${0.95 * lamp.intensity})`;
+        ctx.beginPath();
+        ctx.arc(0, 6, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    drawAtmospherePost(elapsed) {
+      const ctx = this.ctx;
+
+      // Subtle animated film grain overlay
+      if (this._grainPattern) {
+        ctx.save();
+        const ox = Math.floor((elapsed * 19) % 96);
+        const oy = Math.floor((elapsed * 13) % 96);
+        ctx.translate(-ox, -oy);
+        ctx.fillStyle = this._grainPattern;
+        ctx.fillRect(ox, oy, this.width, this.height);
+        ctx.restore();
+      }
+
+      // Heavy single-screen horror vignette
+      const vig = ctx.createRadialGradient(
+        this.width / 2, this.height * 0.44, 240,
+        this.width / 2, this.height / 2, 760
+      );
+      vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      vig.addColorStop(0.68, 'rgba(4, 4, 6, 0.28)');
+      vig.addColorStop(1, 'rgba(0, 0, 0, 0.78)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, this.width, this.height);
+    }
+
+    drawStationOverlay(station, showLabels) {
+      if (!showLabels || !station) return;
+
+      const ctx = this.ctx;
+
+      // Delicate brass corner brackets around hovered station
+      const pad = 4;
+      const x = station.x - pad;
+      const y = station.y - pad;
+      const w = station.w + pad * 2;
+      const h = station.h + pad * 2;
+      const t = 14;
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(212, 166, 87, 0.42)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x, y + t); ctx.lineTo(x, y); ctx.lineTo(x + t, y);
+      ctx.moveTo(x + w - t, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + t);
+      ctx.moveTo(x + w, y + h - t); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w - t, y + h);
+      ctx.moveTo(x + t, y + h); ctx.lineTo(x, y + h); ctx.lineTo(x, y + h - t);
+      ctx.stroke();
+
+      // Quiet brass-bordered inspection plate pinned at bottom-center
+      const plateW = 330;
+      const plateH = 50;
+      const px = (this.width - plateW) / 2;
+      const py = this.height - plateH - 22;
+
+      ctx.fillStyle = this.palette.overlayBg;
+      ctx.strokeStyle = this.palette.overlayBorder;
       ctx.lineWidth = 1;
-
       ctx.beginPath();
-      for (let x = 0; x <= this.width; x += minorStep) {
-        if (x % majorStep === 0) continue;
-        ctx.moveTo(x + 0.5, 0);
-        ctx.lineTo(x + 0.5, this.height);
-      }
-      for (let y = 0; y <= this.height; y += minorStep) {
-        if (y % majorStep === 0) continue;
-        ctx.moveTo(0, y + 0.5);
-        ctx.lineTo(this.width, y + 0.5);
-      }
-      ctx.strokeStyle = this.palette.gridMinor;
-      ctx.stroke();
-
-      ctx.beginPath();
-      for (let x = 0; x <= this.width; x += majorStep) {
-        ctx.moveTo(x + 0.5, 0);
-        ctx.lineTo(x + 0.5, this.height);
-      }
-      for (let y = 0; y <= this.height; y += majorStep) {
-        ctx.moveTo(0, y + 0.5);
-        ctx.lineTo(this.width, y + 0.5);
-      }
-      ctx.strokeStyle = this.palette.gridMajor;
-      ctx.stroke();
-
-      ctx.restore();
-    }
-
-    drawCornerTicks(size = 18, inset = 18) {
-      const ctx = this.ctx;
-      const w = this.width;
-      const h = this.height;
-
-      ctx.save();
-      ctx.strokeStyle = this.palette.frameAccent;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-
-      // Top-left
-      ctx.moveTo(inset, inset + size);
-      ctx.lineTo(inset, inset);
-      ctx.lineTo(inset + size, inset);
-      // Top-right
-      ctx.moveTo(w - inset - size, inset);
-      ctx.lineTo(w - inset, inset);
-      ctx.lineTo(w - inset, inset + size);
-      // Bottom-right
-      ctx.moveTo(w - inset, h - inset - size);
-      ctx.lineTo(w - inset, h - inset);
-      ctx.lineTo(w - inset - size, h - inset);
-      // Bottom-left
-      ctx.moveTo(inset + size, h - inset);
-      ctx.lineTo(inset, h - inset);
-      ctx.lineTo(inset, h - inset - size);
-
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    drawMarker(x, y, radius, angle) {
-      const ctx = this.ctx;
-
-      ctx.save();
-      ctx.translate(x, y);
-
-      // Soft outer ring
-      ctx.beginPath();
-      ctx.arc(0, 0, radius + 12, 0, Math.PI * 2);
-      ctx.fillStyle = this.palette.accentSoft;
+      ctx.roundRect(px, py, plateW, plateH, 5);
       ctx.fill();
-
-      // Main ring
-      ctx.beginPath();
-      ctx.arc(0, 0, radius, 0, Math.PI * 2);
-      ctx.strokeStyle = this.palette.accent;
-      ctx.lineWidth = 2.5;
       ctx.stroke();
 
-      // Rotating dial tick to make frame updates obvious
-      ctx.rotate(angle);
-      ctx.beginPath();
-      ctx.moveTo(0, -radius + 4);
-      ctx.lineTo(0, -radius - 10);
-      ctx.strokeStyle = this.palette.textPrimary;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(0, 0, 4, 0, Math.PI * 2);
-      ctx.fillStyle = this.palette.textPrimary;
-      ctx.fill();
-
-      ctx.restore();
-    }
-
-    drawCenterLabel(title, subtitle) {
-      const ctx = this.ctx;
-      const cx = this.width / 2;
-      const cy = this.height / 2;
-
-      ctx.save();
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-
-      ctx.font = '600 22px ui-sans-serif, system-ui, -apple-system, sans-serif';
+      ctx.font = '600 14px Georgia, "Times New Roman", serif';
       ctx.fillStyle = this.palette.textPrimary;
-      ctx.fillText(title, cx, cy - 10);
+      ctx.fillText(station.name.toUpperCase(), this.width / 2, py + 19);
 
-      ctx.font = '400 14px ui-sans-serif, system-ui, -apple-system, sans-serif';
+      ctx.font = '12px ui-sans-serif, system-ui, -apple-system, sans-serif';
       ctx.fillStyle = this.palette.textSecondary;
-      ctx.fillText(subtitle, cx, cy + 18);
+      ctx.fillText(station.subtitle, this.width / 2, py + 36);
 
-      ctx.restore();
-    }
-
-    drawPointerReticle(pointer) {
-      if (!pointer.active) return;
-
-      const ctx = this.ctx;
-      const { x, y } = pointer;
-
-      ctx.save();
-      ctx.strokeStyle = 'rgba(230, 235, 242, 0.35)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(x - 10, y);
-      ctx.lineTo(x + 10, y);
-      ctx.moveTo(x, y - 10);
-      ctx.lineTo(x, y + 10);
-      ctx.stroke();
-
-      ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-      ctx.fillStyle = this.palette.textSecondary;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'bottom';
-      ctx.fillText(`${Math.round(x)}, ${Math.round(y)}`, x + 12, y - 6);
       ctx.restore();
     }
 
     drawPausedBanner() {
       const ctx = this.ctx;
       const boxW = 220;
-      const boxH = 56;
+      const boxH = 52;
       const x = (this.width - boxW) / 2;
-      const y = this.height - boxH - 42;
+      const y = (this.height - boxH) / 2;
 
       ctx.save();
       ctx.fillStyle = this.palette.overlayBg;
       ctx.strokeStyle = this.palette.overlayBorder;
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.roundRect(x, y, boxW, boxH, 8);
+      ctx.roundRect(x, y, boxW, boxH, 6);
       ctx.fill();
       ctx.stroke();
 
-      ctx.font = '600 16px ui-sans-serif, system-ui, -apple-system, sans-serif';
+      ctx.font = '600 16px Georgia, "Times New Roman", serif';
       ctx.fillStyle = this.palette.accent;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -210,15 +478,15 @@
       const lineHeight = 18;
       const boxWidth = 290;
       const boxHeight = paddingY * 2 + lines.length * lineHeight;
-      const x = 32;
-      const y = 32;
+      const x = 24;
+      const y = 24;
 
       ctx.save();
       ctx.fillStyle = this.palette.overlayBg;
       ctx.strokeStyle = this.palette.overlayBorder;
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.roundRect(x, y, boxWidth, boxHeight, 6);
+      ctx.roundRect(x, y, boxWidth, boxHeight, 5);
       ctx.fill();
       ctx.stroke();
 

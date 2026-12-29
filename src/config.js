@@ -4,7 +4,7 @@
   const App = (root.GameApp = root.GameApp || {});
 
   App.Config = Object.freeze({
-    // Logical coordinate space the game renders and updates in
+    // Logical coordinate space for the single-screen workshop layout
     logicalWidth: 1280,
     logicalHeight: 720,
 
@@ -15,21 +15,52 @@
     fixedStep: 1 / 60,
     maxFrameDelta: 0.1,
 
-    // Debug overlay enabled by default so scaling and loop stats are immediately visible
-    showDebugOverlay: true,
+    // Start unobstructed so the horror workshop lighting reads cleanly (press D to toggle)
+    showDebugOverlay: false,
+    showStationLabels: true,
+    enablePointerLantern: true,
 
-    // Visual palette
+    // Lighting and ambience tuning
+    lighting: Object.freeze({
+      ambientDarkness: 0.84,
+      ambientColor: '4, 5, 8',
+      lampPivotX: 640,
+      lampPivotY: -18,
+      lampCableLength: 118,
+      lampRadius: 430,
+      lanternRadius: 215,
+      lightmapScale: 0.5
+    }),
+
+    // Visual palette for the aged acoustic luthier workshop
     palette: Object.freeze({
-      background: '#181c22',
-      gridMinor: 'rgba(255, 255, 255, 0.035)',
-      gridMajor: 'rgba(255, 255, 255, 0.075)',
-      frameAccent: 'rgba(218, 178, 108, 0.55)',
-      accent: '#dab26c',
-      accentSoft: 'rgba(218, 178, 108, 0.16)',
-      textPrimary: '#e6ebf2',
-      textSecondary: '#98a2b3',
-      overlayBg: 'rgba(13, 16, 21, 0.78)',
-      overlayBorder: 'rgba(255, 255, 255, 0.1)'
+      background: '#08090c',
+      wallUpper: '#141517',
+      wallLower: '#1d1612',
+      floorBase: '#1b140f',
+      woodDark: '#271a12',
+      woodMid: '#3b2618',
+      woodWarm: '#563621',
+      woodHighlight: '#7a5031',
+      spruceRaw: '#a8875a',
+      spruceShadow: '#6d5333',
+      ironDark: '#1c1f22',
+      ironMid: '#2f3438',
+      ironOlive: '#262b26',
+      ironEdge: '#52585e',
+      rust: '#5b2b1d',
+      brass: '#b9934c',
+      brassBright: '#e3c072',
+      steel: '#8c949c',
+      crimsonGlow: '#b83227',
+      moonlight: '132, 168, 198',
+      tungsten: '255, 194, 114',
+      lantern: '255, 208, 138',
+      textPrimary: '#dfd6c5',
+      textSecondary: '#8f8474',
+      overlayBg: 'rgba(10, 9, 8, 0.82)',
+      overlayBorder: 'rgba(185, 147, 76, 0.28)',
+      accent: '#d4a657'
     })
   });
 })(window);

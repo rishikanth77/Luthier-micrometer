@@ -3,15 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HTML5 Canvas Game</title>
+  <title>Luthier Micrometer — Acoustic Workshop</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <main id="app" class="app-shell">
     <div id="canvas-container" class="canvas-container">
-      <canvas id="game-canvas" aria-label="Game canvas"></canvas>
+      <canvas id="game-canvas" aria-label="Dark acoustic workshop canvas"></canvas>
     </div>
     <footer class="controls-hint" aria-label="Controls">
+      <span><kbd>Move</kbd> Inspect Lamp</span>
+      <span><kbd>L</kbd> Lantern</span>
+      <span><kbd>H</kbd> Labels</span>
       <span><kbd>P</kbd> / <kbd>Space</kbd> Pause</span>
       <span><kbd>D</kbd> Debug</span>
       <span><kbd>R</kbd> Reset</span>
@@ -21,6 +24,7 @@
   <!-- Ordered classic scripts so index.html works over both file:// and HTTP -->
   <script src="src/config.js"></script>
   <script src="src/canvas.js"></script>
+  <script src="src/workshop.js"></script>
   <script src="src/renderer.js"></script>
   <script src="src/loop.js"></script>
   <script src="src/game.js"></script>

@@ -9,8 +9,13 @@
     const container = document.getElementById('canvas-container');
 
     const canvasManager = new App.CanvasManager(canvas, container, config);
-    const renderer = new App.Renderer(canvasManager, config);
-    const game = new App.Game(canvasManager, renderer, config);
+    const workshopScene = new App.WorkshopScene(config);
+    workshopScene.buildCache();
+
+    const renderer = new App.Renderer(canvasManager, workshopScene, config);
+    renderer.init();
+
+    const game = new App.Game(canvasManager, renderer, workshopScene, config);
 
     const loop = new App.GameLoop({
       fixedStep: config.fixedStep,
@@ -34,6 +39,12 @@
           event.preventDefault();
           pausedByVisibility = false;
           loop.togglePause();
+          break;
+        case 'KeyL':
+          game.toggleLantern();
+          break;
+        case 'KeyH':
+          game.toggleLabels();
           break;
         case 'KeyD':
           game.toggleDebug();
@@ -61,9 +72,10 @@
     window.addEventListener('keydown', handleKeyDown);
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
-    // Expose references for debugging or cleanup if needed
+    // Expose references for debugging or cleanup
     App.instance = {
       canvasManager,
+      workshopScene,
       renderer,
       game,
       loop,
