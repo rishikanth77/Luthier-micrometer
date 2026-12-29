@@ -68,6 +68,9 @@
         flickerBurst: 0,
         pilotPulse: 0.5,
         centralPressure: 55,
+        integrity: 100,
+        damaged: false,
+        shakeTime: 0,
         lamp: {
           angle: 0,
           x: l.lampPivotX,
@@ -218,6 +221,21 @@
       const targetCentral = Math.max(0, Math.min(100, (mainP * 0.5) + (carveP * 0.3) + (calP * 0.2)));
       s.centralPressure += (targetCentral - s.centralPressure) * (1 - Math.exp(-dt * 9));
 
+      // Critical redline mechanical damage & viewport shake
+      if (s.centralPressure >= 80 && !s.damaged) {
+        const overload = (s.centralPressure - 80) / 20;
+        const drainRate = 8 + overload * 14;
+        s.integrity = Math.max(0, s.integrity - drainRate * dt);
+        s.shakeTime = Math.min(1, s.shakeTime + dt * 4);
+        if (s.integrity <= 0) {
+          s.damaged = true;
+          this.interaction.setInspecting(false);
+          this._notifyUI();
+        }
+      } else {
+        s.shakeTime = Math.max(0, s.shakeTime - dt * 5);
+      }
+
       // Ease pointer lantern slightly for organic handheld weight
       const ease = 1 - Math.exp(-dt * 11);
       this.pointer.x += (this.pointer.targetX - this.pointer.x) * ease;
@@ -245,6 +263,11 @@
       const shutterFactor = typeof shutterVal === 'number' ? shutterVal / 100 : 0.7;
 
       r.beginFrame();
+      if (s.shakeTime > 0 && !s.damaged) {
+        const mag = s.shakeTime * 3.5;
+        r.ctx.save();
+        r.ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+      }
       r.drawWorkshopBase();
       r.drawMoonlightShaft(s.elapsed, shutterFactor);
       r.drawPendantCone(s.lamp);
@@ -256,6 +279,11 @@
       r.drawCentralPressureGauge(s.centralPressure, s.elapsed);
       if (this.marbles) this.marbles.render(r.ctx, this.interaction);
       r.drawCalibrationHud(this.interaction.getCalibrationSummary(), s.elapsed);
+      r.drawIntegrityHud(s.integrity, s.centralPressure >= 80, s.damaged, s.elapsed);
+
+      if (s.shakeTime > 0 && !s.damaged) {
+        r.ctx.restore();
+      }
 
       r.drawFocusedStationRing(
         this.interaction.getFocusedStation(),

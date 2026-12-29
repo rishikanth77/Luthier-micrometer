@@ -647,6 +647,75 @@
       ctx.restore();
     }
 
+    drawIntegrityHud(integrity, inRedline, damaged, elapsed) {
+      const ctx = this.ctx;
+      const x = 18;
+      const y = 66;
+      const w = 186;
+      const h = 28;
+      const pct = Math.max(0, Math.min(100, integrity));
+
+      ctx.save();
+
+      // Crimson edge pulse while exceeding critical threshold
+      if (inRedline && !damaged) {
+        const pulse = 0.14 + 0.14 * Math.sin(elapsed * 9);
+        ctx.strokeStyle = `rgba(210, 48, 38, ${pulse})`;
+        ctx.lineWidth = 18;
+        ctx.strokeRect(0, 0, this.width, this.height);
+      }
+
+      ctx.fillStyle = this.palette.overlayBg;
+      ctx.strokeStyle = inRedline || damaged ? '#c8372d' : this.palette.overlayBorder;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Fill bar
+      const barColor = pct <= 30 ? '#c8372d' : pct <= 60 ? '#d4a039' : '#5aa366';
+      ctx.fillStyle = barColor;
+      ctx.fillRect(x + 8, y + 17, ((w - 16) * pct) / 100, 5);
+
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 9px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+      ctx.fillStyle = inRedline || damaged ? '#ff7c70' : this.palette.textSecondary;
+      ctx.fillText(inRedline && !damaged ? 'REDLINE STRESS' : 'RIG INTEGRITY', x + 8, y + 10);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = this.palette.textPrimary;
+      ctx.fillText(`${Math.round(pct)}%`, x + w - 8, y + 10);
+
+      if (damaged) {
+        ctx.fillStyle = 'rgba(18, 4, 4, 0.72)';
+        ctx.fillRect(0, 0, this.width, this.height);
+
+        const bw = 380;
+        const bh = 88;
+        const bx = (this.width - bw) / 2;
+        const by = (this.height - bh) / 2;
+        ctx.fillStyle = 'rgba(24, 6, 6, 0.94)';
+        ctx.strokeStyle = '#c8372d';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, bw, bh, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 18px Georgia, "Times New Roman", serif';
+        ctx.fillStyle = '#ff7c70';
+        ctx.fillText('MECHANICAL FAILURE', this.width / 2, by + 32);
+
+        ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        ctx.fillStyle = '#e4dac8';
+        ctx.fillText('Critical pressure exceeded — Press R to reset', this.width / 2, by + 60);
+      }
+
+      ctx.restore();
+    }
+
     drawPausedBanner() {
       const ctx = this.ctx;
       const boxW = 220;
