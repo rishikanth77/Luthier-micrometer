@@ -604,6 +604,25 @@
       ctx.fillStyle = summary.allDone ? '#9ae6a7' : this.palette.accent;
       ctx.fillText(`${summary.done} / ${summary.total} LOCKED`, x + 12, y + 31);
 
+      // Compact accuracy readout beside calibration badge
+      const ax = x + w + 10;
+      const aw = 112;
+      ctx.fillStyle = this.palette.overlayBg;
+      ctx.strokeStyle = this.palette.overlayBorder;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(ax, y, aw, h, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = 'bold 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+      ctx.fillStyle = this.palette.textSecondary;
+      ctx.fillText('ACCURACY', ax + 12, y + 15);
+
+      ctx.font = 'bold 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+      ctx.fillStyle = summary.accuracy >= 80 ? '#8ce09a' : summary.accuracy >= 55 ? '#e2be79' : '#e06b60';
+      ctx.fillText(`${summary.accuracy}% (${summary.grade})`, ax + 12, y + 31);
+
       if (summary.allDone) {
         const pulse = 0.7 + 0.3 * Math.sin(elapsed * 3.5);
         const bw = 310;

@@ -55,10 +55,43 @@
     getCalibrationSummary() {
       const ids = Object.keys(this.calibration);
       let done = 0;
+      let totalAccuracy = 0;
       for (const id of ids) {
-        if (this.calibration[id].calibrated) done += 1;
+        const cal = this.calibration[id];
+        if (cal.calibrated) done += 1;
+        totalAccuracy += this.getBridgeAccuracy(id).score;
       }
-      return { done, total: ids.length, allDone: done === ids.length };
+      const avgAccuracy = Math.round(totalAccuracy / ids.length);
+      const grade = avgAccuracy >= 92 ? 'S' : avgAccuracy >= 80 ? 'A' : avgAccuracy >= 65 ? 'B' : avgAccuracy >= 50 ? 'C' : 'F';
+      return { done, total: ids.length, allDone: done === ids.length, accuracy: avgAccuracy, grade };
+    }
+
+    /**
+     * Evaluates a bridge's tension precision against its ideal midpoint,
+     * penalizing deviations and over-pressure redline faults.
+     */
+    getBridgeAccuracy(stationId) {
+      const cal = this.calibration[stationId];
+      if (!cal) return { score: 0, delta: 0, status: 'UNKNOWN' };
+
+      const p = this.getBridgePressure(stationId);
+      const ideal = (cal.min + cal.max) / 2;
+      const halfSpan = (cal.max - cal.min) / 2;
+      const delta = p - ideal;
+      const absDelta = Math.abs(delta);
+
+      // Inside target range: 85–100% precision based on closeness to ideal center
+      if (absDelta <= halfSpan) {
+        const score = Math.round(100 - (absDelta / halfSpan) * 15);
+        return { score, delta, status: 'ACCURATE' };
+      }
+
+      // Outside target range: steeper penalty in critical redline (>= 80%)
+      const overBy = absDelta - halfSpan;
+      const penaltyRate = p >= 80 ? 2.4 : 1.5;
+      const score = Math.max(0, Math.round(85 - overBy * penaltyRate));
+      const status = p >= 80 ? 'REDLINE' : delta > 0 ? 'TOO TIGHT' : 'TOO LOOSE';
+      return { score, delta, status };
     }
 
     _createInitialControls() {
