@@ -578,50 +578,110 @@
       ctx.restore();
     }
 
-    drawCalibrationHud(summary, elapsed) {
+    drawCalibrationHud(summary, elapsed, hudData) {
       const ctx = this.ctx;
+      const d = hudData || {};
+      const level = d.level || 1;
+      const rigName = d.activeRig || 'Main Luthier Bench';
+      const pressure = Math.round(d.pressure ?? 50);
+      const redline = level >= 2 ? 72 : 80;
+      const pStatus = pressure >= redline ? 'CRITICAL' : pressure >= 55 ? 'WARNING' : 'SAFE';
+      const pColor = pStatus === 'CRITICAL' ? '#ff7c70' : pStatus === 'WARNING' ? '#e2be79' : '#8ce09a';
+      const marbleText = d.marbleStatus || 'IDLE';
+      const integrity = Math.round(d.integrity ?? 100);
+      const objective = d.objective || 'Inspect a rig (E) and calibrate all 3 bridges';
+
       const x = 18;
       const y = 16;
-      const w = 186;
-      const h = 44;
+      const w = 278;
+      const h = 116;
 
       ctx.save();
       ctx.fillStyle = this.palette.overlayBg;
-      ctx.strokeStyle = summary.allDone ? '#5aa366' : this.palette.overlayBorder;
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = pStatus === 'CRITICAL' ? '#c8372d' : summary.allDone ? '#5aa366' : this.palette.overlayBorder;
+      ctx.lineWidth = 1.3;
       ctx.beginPath();
-      ctx.roundRect(x, y, w, h, 5);
+      ctx.roundRect(x, y, w, h, 6);
       ctx.fill();
       ctx.stroke();
 
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
+
+      // Row 1: Level & Calibration
       ctx.font = 'bold 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-      ctx.fillStyle = summary.allDone ? '#7ad489' : this.palette.textSecondary;
-      ctx.fillText('BRIDGE CALIBRATION', x + 12, y + 15);
+      ctx.fillStyle = level >= 2 ? '#ff8b7d' : this.palette.accent;
+      ctx.fillText(level >= 2 ? 'LEVEL 2 — HORROR' : 'LEVEL 1 — TRAINING', x + 12, y + 16);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = summary.allDone ? '#8ce09a' : this.palette.textPrimary;
+      ctx.fillText(`CAL ${summary.done}/${summary.total}`, x + w - 12, y + 16);
 
-      ctx.font = 'bold 14px Georgia, "Times New Roman", serif';
-      ctx.fillStyle = summary.allDone ? '#9ae6a7' : this.palette.accent;
-      ctx.fillText(`${summary.done} / ${summary.total} LOCKED`, x + 12, y + 31);
-
-      // Compact accuracy readout beside calibration badge
-      const ax = x + w + 10;
-      const aw = 112;
-      ctx.fillStyle = this.palette.overlayBg;
-      ctx.strokeStyle = this.palette.overlayBorder;
-      ctx.lineWidth = 1.2;
+      // Divider
+      ctx.strokeStyle = 'rgba(185, 147, 76, 0.18)';
+      ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.roundRect(ax, y, aw, h, 5);
-      ctx.fill();
+      ctx.moveTo(x + 10, y + 27);
+      ctx.lineTo(x + w - 10, y + 27);
       ctx.stroke();
 
-      ctx.font = 'bold 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+      // Row 2: Active Micrometer Rig
+      ctx.textAlign = 'left';
+      ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
       ctx.fillStyle = this.palette.textSecondary;
-      ctx.fillText('ACCURACY', ax + 12, y + 15);
+      ctx.fillText('RIG', x + 12, y + 41);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = this.palette.textPrimary;
+      ctx.fillText(rigName, x + w - 12, y + 41);
 
-      ctx.font = 'bold 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+      // Row 3: Pressure Gauge Status
+      ctx.textAlign = 'left';
+      ctx.fillStyle = this.palette.textSecondary;
+      ctx.fillText('PRESSURE', x + 12, y + 59);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = pColor;
+      ctx.fillText(`${pressure}% ${pStatus}`, x + w - 12, y + 59);
+
+      // Row 4: Marble Status
+      ctx.textAlign = 'left';
+      ctx.fillStyle = this.palette.textSecondary;
+      ctx.fillText('MARBLE', x + 12, y + 77);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = marbleText === 'FALLING' ? '#e2be79' : this.palette.textPrimary;
+      ctx.fillText(marbleText, x + w - 12, y + 77);
+
+      // Row 5: Accuracy & Failure Warning
+      ctx.textAlign = 'left';
+      ctx.fillStyle = this.palette.textSecondary;
+      ctx.fillText('ACCURACY', x + 12, y + 95);
+      ctx.textAlign = 'right';
       ctx.fillStyle = summary.accuracy >= 80 ? '#8ce09a' : summary.accuracy >= 55 ? '#e2be79' : '#e06b60';
-      ctx.fillText(`${summary.accuracy}% (${summary.grade})`, ax + 12, y + 31);
+      ctx.fillText(`${summary.accuracy}% (${summary.grade})`, x + w - 12, y + 95);
+
+      if (pStatus === 'CRITICAL' || integrity < 60) {
+        ctx.textAlign = 'left';
+        ctx.font = 'bold 9px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        ctx.fillStyle = '#ff7c70';
+        ctx.fillText(`⚠ FAIL WARN · INTEGRITY ${integrity}%`, x + 12, y + 109);
+      }
+
+      // Objective Instruction pill (bottom-center when not inspecting)
+      if (!d.inspecting) {
+        const ow = 430;
+        const oh = 28;
+        const ox = (this.width - ow) / 2;
+        const oy = this.height - oh - 14;
+        ctx.fillStyle = this.palette.overlayBg;
+        ctx.strokeStyle = this.palette.overlayBorder;
+        ctx.beginPath();
+        ctx.roundRect(ox, oy, ow, oh, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.font = '11px ui-sans-serif, system-ui, -apple-system, sans-serif';
+        ctx.fillStyle = this.palette.textPrimary;
+        ctx.fillText(`OBJECTIVE: ${objective}`, this.width / 2, oy + oh / 2);
+      }
 
       if (summary.allDone) {
         const pulse = 0.7 + 0.3 * Math.sin(elapsed * 3.5);
@@ -650,8 +710,8 @@
     drawIntegrityHud(integrity, inRedline, damaged, elapsed) {
       const ctx = this.ctx;
       const x = 18;
-      const y = 66;
-      const w = 186;
+      const y = 138;
+      const w = 278;
       const h = 28;
       const pct = Math.max(0, Math.min(100, integrity));
 

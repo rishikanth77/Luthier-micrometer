@@ -297,8 +297,28 @@
       r.drawCentralPressureGauge(s.centralPressure, s.elapsed);
       if (this.marbles) this.marbles.render(r.ctx, this.interaction);
       r.drawHorrorEffects(s.elapsed, s.centralPressure, s.integrity);
-      r.drawCalibrationHud(this.interaction.getCalibrationSummary(), s.elapsed);
-      r.drawIntegrityHud(s.integrity, s.centralPressure >= 80, s.damaged, s.elapsed);
+      const summary = this.interaction.getCalibrationSummary();
+      const activeMarbles = this.marbles ? this.marbles.marbles : [];
+      const anyFalling = activeMarbles.some((m) => m.falling);
+      const marbleStatus = activeMarbles.length === 0
+        ? 'IDLE'
+        : anyFalling ? 'FALLING' : `ROLLING (${activeMarbles.length})`;
+      const objective = summary.allDone
+        ? (this.interaction.level === 1 ? 'Press M to test marbles or N for Level 2' : 'Workshop mastered — press R to replay')
+        : this.interaction.inspecting
+          ? 'Turn thimble (Drag / W,S) into target range'
+          : 'Select a workbench rig and press E to calibrate';
+
+      r.drawCalibrationHud(summary, s.elapsed, {
+        level: this.interaction.level,
+        activeRig: this.interaction.getFocusedStation().name,
+        pressure: s.centralPressure,
+        marbleStatus,
+        integrity: s.integrity,
+        inspecting: this.interaction.inspecting,
+        objective
+      });
+      r.drawIntegrityHud(s.integrity, s.centralPressure >= (this.interaction.level >= 2 ? 72 : 80), s.damaged, s.elapsed);
       r.drawTrainingChecklist(
         this.training,
         this.interaction.getCalibrationSummary(),
