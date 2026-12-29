@@ -9,11 +9,12 @@
    * drifting dust motes, smooth pointer lantern, and rig interaction.
    */
   class Game {
-    constructor(canvasManager, renderer, workshopScene, interaction, config) {
+    constructor(canvasManager, renderer, workshopScene, interaction, marbles, config) {
       this.canvasManager = canvasManager;
       this.renderer = renderer;
       this.workshopScene = workshopScene;
       this.interaction = interaction;
+      this.marbles = marbles;
       this.config = config;
 
       this.showDebug = config.showDebugOverlay;
@@ -97,6 +98,7 @@
       this.state = this._createInitialState();
       this.hoveredStation = null;
       this.interaction.reset();
+      if (this.marbles) this.marbles.reset();
       this.focusLanternOnStation();
       this._notifyUI();
     }
@@ -177,6 +179,7 @@
 
       s.elapsed += dt;
       this.interaction.update(dt);
+      if (this.marbles) this.marbles.update(dt, this.interaction);
 
       // Gentle overhead lamp pendulum sway
       const swayAngle = Math.sin(s.elapsed * 0.85) * 0.085 + Math.sin(s.elapsed * 0.37) * 0.025;
@@ -251,6 +254,7 @@
       r.drawPendantFixture(s.lamp);
       r.drawAtmospherePost(s.elapsed);
       r.drawCentralPressureGauge(s.centralPressure, s.elapsed);
+      if (this.marbles) this.marbles.render(r.ctx, this.interaction);
       r.drawCalibrationHud(this.interaction.getCalibrationSummary(), s.elapsed);
 
       r.drawFocusedStationRing(

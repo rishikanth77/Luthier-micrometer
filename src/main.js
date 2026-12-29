@@ -13,10 +13,11 @@
     workshopScene.buildCache();
 
     const interaction = new App.InteractionSystem(workshopScene);
+    const marbles = new App.MarbleSystem(config);
     const renderer = new App.Renderer(canvasManager, workshopScene, config);
     renderer.init();
 
-    const game = new App.Game(canvasManager, renderer, workshopScene, interaction, config);
+    const game = new App.Game(canvasManager, renderer, workshopScene, interaction, marbles, config);
 
     const loop = new App.GameLoop({
       fixedStep: config.fixedStep,
@@ -369,6 +370,9 @@
         case 'KeyF':
           event.preventDefault();
           game.triggerPrimaryAction();
+          break;
+        case 'KeyM':
+          marbles.spawnMarble(64, 324, 152);
           break;
         case 'KeyP':
         case 'Space':
