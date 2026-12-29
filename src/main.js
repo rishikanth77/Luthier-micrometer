@@ -303,6 +303,10 @@
     }
 
     game.onUIStateChange = syncUI;
+    game.onFailure = () => {
+      audio.unlock();
+      audio.playFailureImpact();
+    };
 
     if (btnPrevRig) btnPrevRig.addEventListener('click', () => game.moveRig(-1));
     if (btnNextRig) btnNextRig.addEventListener('click', () => game.moveRig(1));
@@ -383,6 +387,12 @@
         case 'KeyV':
           audio.unlock();
           audio.toggleMute();
+          break;
+        case 'KeyC':
+          audio.unlock();
+          if (game.emergencyRelease()) {
+            audio.playDialTick();
+          }
           break;
         case 'KeyP':
         case 'Space':

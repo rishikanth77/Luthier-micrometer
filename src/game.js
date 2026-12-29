@@ -31,6 +31,7 @@
       };
 
       this.hoveredStation = null;
+      this.onFailure = null;
       this.state = this._createInitialState();
 
       this._onPointerMove = this._handlePointerMove.bind(this);
@@ -95,6 +96,18 @@
       canvas.removeEventListener('pointermove', this._onPointerMove);
       canvas.removeEventListener('pointerleave', this._onPointerLeave);
       canvas.removeEventListener('pointerdown', this._onPointerDown);
+    }
+
+    emergencyRelease() {
+      const s = this.state;
+      if (s.damaged) return false;
+      this.interaction.setRangeControl('main-bench', 'micrometer', 3.4);
+      this.interaction.setRangeControl('carving-bench', 'vice', 45);
+      this.interaction.setRangeControl('precision-bench', 'dialZero', 0);
+      s.centralPressure = Math.min(s.centralPressure, 50);
+      s.shakeTime = 0;
+      this._notifyUI();
+      return true;
     }
 
     reset() {
@@ -230,6 +243,7 @@
         if (s.integrity <= 0) {
           s.damaged = true;
           this.interaction.setInspecting(false);
+          if (typeof this.onFailure === 'function') this.onFailure();
           this._notifyUI();
         }
       } else {
