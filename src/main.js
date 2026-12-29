@@ -437,6 +437,11 @@
         return;
       }
 
+      // Ignore gameplay movement/calibration shortcuts while inside modal menus
+      if (activeMenu && event.code !== 'KeyP' && event.code !== 'Space' && event.code !== 'KeyR' && event.code !== 'KeyV' && event.code !== 'Escape') {
+        return;
+      }
+
       // Direct rig jump keys 1-7
       if (event.code.startsWith('Digit')) {
         const num = parseInt(event.code.replace('Digit', ''), 10);
@@ -528,7 +533,11 @@
           game.toggleDebug();
           break;
         case 'KeyR':
+          victoryShown = false;
           game.reset();
+          if (activeMenu === 'gameover' || activeMenu === 'victory') {
+            showMenu(null);
+          }
           break;
         default:
           break;

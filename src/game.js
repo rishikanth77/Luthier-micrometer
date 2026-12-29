@@ -114,6 +114,7 @@
     reset() {
       this.state = this._createInitialState();
       this.hoveredStation = null;
+      this.training = { inspected: false, adjusted: false, droppedMarble: false };
       this.interaction.reset();
       if (this.marbles) this.marbles.reset();
       this.focusLanternOnStation();
