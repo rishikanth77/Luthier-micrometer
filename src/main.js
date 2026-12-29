@@ -9,6 +9,7 @@
     const container = document.getElementById('canvas-container');
 
     const canvasManager = new App.CanvasManager(canvas, container, config);
+    const audio = new App.AudioEngine();
     const workshopScene = new App.WorkshopScene(config);
     workshopScene.buildCache();
 
@@ -24,6 +25,7 @@
       maxFrameDelta: config.maxFrameDelta,
       onUpdate: (dt) => game.update(dt),
       onRender: (alpha, stats, paused) => {
+        audio.updateAmbience(game.state.centralPressure, game.state.damaged);
         game.render(alpha, stats, paused);
         renderRigPreview();
       }
@@ -79,8 +81,10 @@
     }
 
     function applyDialDelta(deltaNorm) {
+      audio.unlock();
       const station = interaction.getFocusedStation();
       if (!RIG_PREVIEW_STATIONS.has(station.id)) return;
+      audio.playDialTick();
 
       if (station.id === 'main-bench') {
         const cur = interaction.getControlValue('main-bench', 'micrometer') ?? 2.85;
@@ -372,7 +376,13 @@
           game.triggerPrimaryAction();
           break;
         case 'KeyM':
+          audio.unlock();
           marbles.spawnMarble(64, 324, 152);
+          audio.playMarbleClink(0.45);
+          break;
+        case 'KeyV':
+          audio.unlock();
+          audio.toggleMute();
           break;
         case 'KeyP':
         case 'Space':
